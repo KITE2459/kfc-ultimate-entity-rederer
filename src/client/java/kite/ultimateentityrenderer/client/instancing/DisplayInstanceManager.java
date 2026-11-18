@@ -1,0 +1,560 @@
+package kite.ultimateentityrenderer.client.instancing;
+
+//? if >=1.21 {
+
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.PoseStack;
+//? if >=26.3 {
+import com.mojang.renderpearl.api.commands.RenderPass;
+import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.renderpearl.api.textures.GpuSampler;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
+//?} else if >=1.21.11 {
+/*import com.mojang.blaze3d.systems.RenderPass;
+import com.mojang.blaze3d.textures.FilterMode;
+import com.mojang.blaze3d.textures.GpuSampler;
+import com.mojang.blaze3d.textures.GpuTextureView;
+*///?} else if >=1.21.6 {
+/*import com.mojang.blaze3d.systems.RenderPass;
+import com.mojang.blaze3d.textures.GpuTextureView;
+*///?} else if >=1.21.5 {
+/*import com.mojang.blaze3d.systems.RenderPass;
+*///?}
+import kite.ultimateentityrenderer.client.DroConfig;
+import kite.ultimateentityrenderer.client.DroProfiler;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.AbstractTexture;
+import org.joml.Matrix3f;
+import org.joml.Matrix4f;
+
+import java.nio.ByteBuffer;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Collects one instance per visible display while the level's entities are submitted, then issues one
+ * draw per mesh per layer into the world's own render pass once the vanilla solid features are done.
+ *
+ * <p>Everything goes through the render pass API, never raw GL, so the same code serves the OpenGL
+ * and Vulkan backends and does not disturb state that other renderers (Sodium) track for themselves.
+ * Projection, fog and lighting come from the uniform blocks the pass already has bound.
+ *
+ * <p>The instance matrix is the {@code PoseStack} entry the renderer was handed. By the time a
+ * display renderer's {@code submitInner} runs, the billboard rotation and the interpolated
+ * transformation are already on the stack, so it is exactly the camera-relative model matrix.
+ */
+public final class DisplayInstanceManager {
+	private final DisplayMeshCache cache = new DisplayMeshCache();
+	/** Meshes that received an instance this frame; only these need resetting on the next one. */
+	private final List<DisplayMesh> active = new ArrayList<>();
+	/** One entry per pooled mesh that received an instance this frame. */
+	private final List<DrawItem> drawItems = new ArrayList<>();
+	private final InstancedMeshPool meshPool = new InstancedMeshPool();
+
+	/** A pooled mesh that received an instance this frame, with the layer it is drawn as. Reused across frames. */
+	private static final class DrawItem {
+		RenderLayerInfo info;
+		InstancedMesh mesh;
+		RenderCompat.PipelineHandle pipeline;
+	}
+
+	/** {@link #drawItems} never shrinks; this is how many of its entries belong to the current frame. */
+	private int drawItemCount;
+
+	// Scratch for drawAll, kept between frames so a frame allocates none of it.
+	private final List<ByteBuffer> uploadData = new ArrayList<>();
+	private DrawItem[] ready = new DrawItem[64];
+	private GpuTextureView[] readyViews = new GpuTextureView[64];
+	private GpuSampler[] readySamplers = new GpuSampler[64];
+	private long[] drawKeys = new long[64];
+	private final DrawOrder.Ids pipelineIds = new DrawOrder.Ids();
+	private final DrawOrder.Ids textureIds = new DrawOrder.Ids();
+
+	private boolean collecting;
+	private int instancesThisFrame;
+
+	private long beginFrameCalls;
+	private long drawAllCalls;
+	private String lastDrawExit = "-";
+	private int submittedLastFrame;
+	private int drawnLastFrame;
+	private int drawCallsLastFrame;
+
+	public DisplayMeshCache cache() {
+		return cache;
+	}
+
+	public InstancedMeshPool meshPool() {
+		return meshPool;
+	}
+
+	/** True once {@link #beginFrame()} has run, i.e. the extraction hook is firing. */
+	public boolean hasStarted() {
+		return beginFrameCalls > 0;
+	}
+
+	public long beginFrameCalls() {
+		return beginFrameCalls;
+	}
+
+	public long drawAllCalls() {
+		return drawAllCalls;
+	}
+
+	public String lastDrawExit() {
+		return lastDrawExit;
+	}
+
+	public int submittedLastFrame() {
+		return submittedLastFrame;
+	}
+
+	/** Instances actually issued in the frame just drawn; compared with submitted, it shows where displays go missing. */
+	public int drawnLastFrame() {
+		return drawnLastFrame;
+	}
+
+	/** Draw calls issued last frame. The ratio against instances is the batching win. */
+	public int drawCallsLastFrame() {
+		return drawCallsLastFrame;
+	}
+
+	// ------------------------------------------------------------------ frame lifecycle
+
+	/**
+	 * Called before the level's entities are submitted. Submission happens ahead of the frame graph,
+	 * so this cannot wait for the render pass: anything earlier than the first submit would do, and
+	 * the end of extraction is the first place that is guaranteed to be after last frame's draw.
+	 */
+	public void beginFrame() {
+		beginFrameCalls++;
+
+		// Budgeted against the pool rather than the key count: one DisplayMesh can hold several
+		// pooled meshes, and the pool is what owns the GPU buffers.
+		if (meshPool.size() >= DroConfig.get().instancing.maxMeshes) {
+			cache.requestClear();
+		}
+
+		boolean wiped = cache.beginFrame(active);
+		cache.beginFrameCounters();
+		active.clear();
+
+		// Reset here rather than from DisplayMesh: a pooled mesh is shared, and clearing it through
+		// whichever display happens to reach it first would drop instances the others had written.
+		for (int i = 0; i < drawItemCount; i++) {
+			DrawItem item = drawItems.get(i);
+			item.mesh.beginFrame();
+			// Dropped so a wiped pool's meshes are not kept alive by the reused entries.
+			item.info = null;
+			item.mesh = null;
+			item.pipeline = null;
+		}
+		drawItemCount = 0;
+
+		// Only once both lists are empty, so nothing is still pointing at what this closes.
+		if (wiped) {
+			meshPool.clear();
+			// The plans point at meshes the wipe just closed.
+			//? if >=1.21.9 {
+			EntityModelInstancing.clear();
+			//?}
+		}
+		//? if >=1.21.9 {
+		EntityModelInstancing.beginFrame();
+		//?}
+
+		instancesThisFrame = 0;
+		collecting = true;
+	}
+
+	/** {@link #submitKnown} results. */
+	public static final int KNOWN_INSTANCED = 1;
+	public static final int KNOWN_DECLINED = 0;
+	public static final int KNOWN_UNBUILT = -1;
+
+	/**
+	 * The fast path for a key whose mesh has already been decided: records the instance, or the fallback,
+	 * exactly as {@link #submit} would, without the caller having to build a capture for a mesh that
+	 * will not be captured again. A key not seen yet (or one still waiting, such as a head whose skin
+	 * has not arrived) answers {@link #KNOWN_UNBUILT}, and the caller goes on to {@link #submit}.
+	 *
+	 * @param backgroundTint the tint for a text background layer; the other layers take {@code tintArgb}
+	 */
+	public int submitKnown(
+			DisplayMeshKey key, PoseStack.Pose entry, int light, int overlay, int tintArgb, int backgroundTint) {
+		if (!collecting) {
+			cache.countSkip("not collecting (drawn outside the level pass)");
+			return KNOWN_DECLINED;
+		}
+
+		long profileStart = DroProfiler.begin();
+		try {
+			DisplayMesh mesh = cache.known(key);
+			if (mesh == null) return KNOWN_UNBUILT;
+			if (!mesh.isSupported()) {
+				cache.countFallback(key);
+				return KNOWN_DECLINED;
+			}
+			emit(mesh, entry, light, overlay, tintArgb, backgroundTint);
+			return KNOWN_INSTANCED;
+		} finally {
+			DroProfiler.end(DroProfiler.Section.SUBMIT, profileStart);
+		}
+	}
+
+	public boolean submit(
+			DisplayMeshKey key,
+			DisplayMeshCache.Capture capture,
+			PoseStack.Pose entry,
+			int light,
+			int overlay,
+			int tintArgb) {
+		return submit(key, capture, null, null, entry, light, overlay, tintArgb, tintArgb);
+	}
+
+	/**
+	 * @param backgroundTint the tint for a text background layer. Text needs two: its glyphs and its
+	 *                       background quad live on different layers and are tinted independently, by
+	 *                       opacity and by background colour, both interpolated per frame and so not
+	 *                       baked into the mesh.
+	 */
+	public boolean submit(
+			DisplayMeshKey key,
+			DisplayMeshCache.Capture capture,
+			DisplayMeshCache.ColorNormalizer normalizer,
+			DisplayMesh.LayerFilter layerFilter,
+			PoseStack.Pose entry,
+			int light,
+			int overlay,
+			int tintArgb,
+			int backgroundTint) {
+		if (!collecting) {
+			cache.countSkip("not collecting (drawn outside the level pass)");
+			return false;
+		}
+
+		long profileStart = DroProfiler.begin();
+		try {
+			DisplayMesh mesh = cache.get(key, capture, normalizer, layerFilter);
+			if (mesh == null) {
+				// Counted here rather than at build time so the number reflects what is on screen now.
+				cache.countFallback(key);
+				return false;
+			}
+
+			emit(mesh, entry, light, overlay, tintArgb, backgroundTint);
+			return true;
+		} finally {
+			DroProfiler.end(DroProfiler.Section.SUBMIT, profileStart);
+		}
+	}
+
+	/**
+	 * Records one instance of a mesh the caller already holds, for callers that resolve meshes
+	 * themselves (a model's parts, resolved once per model). The mesh must come from this manager's
+	 * cache and must be supported.
+	 */
+	public void submitMesh(DisplayMesh mesh, PoseStack.Pose entry, int light, int overlay, int tintArgb) {
+		if (!collecting) return;
+		long profileStart = DroProfiler.begin();
+		try {
+			emit(mesh, entry, light, overlay, tintArgb, tintArgb);
+		} finally {
+			DroProfiler.end(DroProfiler.Section.SUBMIT, profileStart);
+		}
+	}
+
+	/** True between {@link #beginFrame()} and the draw, when instances can be recorded. */
+	public boolean isCollecting() {
+		return collecting;
+	}
+
+	private void emit(DisplayMesh mesh, PoseStack.Pose entry, int light, int overlay, int tintArgb, int backgroundTint) {
+		// Before anything can decide not to draw it. A frozen texture is the failure mode here, and
+		// it comes from the sprite going unmarked, not from the geometry.
+		mesh.markSpritesActive();
+
+		mesh.upload(meshPool);
+		if (mesh.markActive()) active.add(mesh);
+
+		for (int layer = 0; layer < mesh.layerCount(); layer++) {
+			RenderLayerInfo info = mesh.layerInfo(layer);
+
+			// The draw list is keyed on the pooled mesh, not on the display: several displays can be
+			// writing into the same one, and it must be drawn exactly once however many do.
+			InstancedMesh shared = mesh.instancedMesh(layer);
+			if (shared != null && shared.markActive()) {
+				if (drawItemCount == drawItems.size()) drawItems.add(new DrawItem());
+				DrawItem item = drawItems.get(drawItemCount++);
+				item.info = info;
+				item.mesh = shared;
+				item.pipeline = mesh.layerPipeline(layer);
+			}
+
+			int offset = shared.nextInstance();
+			writeInstance(shared.staging(), offset, entry, light, overlay, info.background() ? backgroundTint : tintArgb);
+		}
+
+		instancesThisFrame += mesh.layerCount();
+	}
+
+	/**
+	 * Writes one instance with absolute puts into the native-order staging buffer. Runs once per layer per
+	 * display per frame. Not {@code MemoryUtil.memPut*}: where LWJGL is backed by FFM (26.1.x) each of those
+	 * is a caller-sensitive {@code reinterpret}, and in runs where the JIT did not inline it 8000 instances
+	 * took 60 ms a frame. Layout: {@link DisplayVertexFormat#INSTANCE}.
+	 */
+	private static void writeInstance(ByteBuffer b, int at, PoseStack.Pose entry, int light, int overlay, int tintArgb) {
+		Matrix4f pose = entry.pose();
+		Matrix3f normal = entry.normal();
+
+		b.putFloat(at, pose.m00());
+		b.putFloat(at + 4, pose.m01());
+		b.putFloat(at + 8, pose.m02());
+		b.putFloat(at + 12, pose.m03());
+		b.putFloat(at + 16, pose.m10());
+		b.putFloat(at + 20, pose.m11());
+		b.putFloat(at + 24, pose.m12());
+		b.putFloat(at + 28, pose.m13());
+		b.putFloat(at + 32, pose.m20());
+		b.putFloat(at + 36, pose.m21());
+		b.putFloat(at + 40, pose.m22());
+		b.putFloat(at + 44, pose.m23());
+		b.putFloat(at + 48, pose.m30());
+		b.putFloat(at + 52, pose.m31());
+		b.putFloat(at + 56, pose.m32());
+		b.putFloat(at + 60, pose.m33());
+
+		b.putFloat(at + 64, normal.m00());
+		b.putFloat(at + 68, normal.m01());
+		b.putFloat(at + 72, normal.m02());
+		b.putFloat(at + 76, normal.m10());
+		b.putFloat(at + 80, normal.m11());
+		b.putFloat(at + 84, normal.m12());
+		b.putFloat(at + 88, normal.m20());
+		b.putFloat(at + 92, normal.m21());
+		b.putFloat(at + 96, normal.m22());
+
+		b.putShort(at + 100, (short) light);
+		b.putShort(at + 102, (short) (light >>> 16));
+		b.putShort(at + 104, (short) overlay);
+		b.putShort(at + 106, (short) (overlay >>> 16));
+
+		// Read by the vertex stage as RGBA.
+		b.put(at + 108, (byte) (tintArgb >> 16));
+		b.put(at + 109, (byte) (tintArgb >> 8));
+		b.put(at + 110, (byte) tintArgb);
+		b.put(at + 111, (byte) (tintArgb >>> 24));
+	}
+	// ------------------------------------------------------------------ drawing
+
+	/**
+	 * Opaque first, then blended, then layers that ignore depth: blended geometry blends against what
+	 * is already down, and the depth-less layers can only be placed by being drawn last.
+	 */
+	private static int phaseOf(RenderLayerInfo info) {
+		if (!info.depthTest()) return DrawOrder.PHASE_NO_DEPTH_TEST;
+		return info.blends() ? DrawOrder.PHASE_BLENDED : DrawOrder.PHASE_OPAQUE;
+	}
+
+	/**
+	 * Draws everything collected this frame into {@code pass}, which is the world's solid pass: the
+	 * right targets are attached and the projection, fog and lighting blocks are already bound.
+	 */
+	public void drawAll(RenderPass pass) {
+		drawAllCalls++;
+		long profileStart = DroProfiler.begin();
+		try {
+			drawAllProfiled(pass);
+		} finally {
+			DroProfiler.end(DroProfiler.Section.GPU_DRAW, profileStart);
+		}
+	}
+
+	// What prepare() worked out, used by the draw that follows it in the same frame.
+	private boolean prepared;
+	private int preparedCount;
+	private int preparedMaxIndexCount;
+	private GpuTextureView preparedLightmap;
+	private GpuTextureView preparedOverlay;
+	private GpuSampler preparedClamp;
+	private RenderCompat.InstanceSet preparedSet;
+	private Object preparedTransforms;
+
+	/**
+	 * Everything before the draw that must not happen inside a render pass: picking the meshes that have
+	 * instances and uploading their records. The versions that upload into a buffer of their own (the
+	 * uniform-block path) write to it with a command the encoder refuses while a pass is open, so their hooks
+	 * call this before opening the pass; the others let {@link #drawAll} call it.
+	 */
+	public void prepare() {
+		prepared = false;
+		if (!collecting) {
+			lastDrawExit = "not-collecting";
+			return;
+		}
+		collecting = false;
+
+		submittedLastFrame = instancesThisFrame;
+		drawnLastFrame = 0;
+		drawCallsLastFrame = 0;
+
+		if (ready.length < drawItemCount) {
+			int capacity = Math.max(drawItemCount, ready.length * 2);
+			ready = new DrawItem[capacity];
+			readyViews = new GpuTextureView[capacity];
+			readySamplers = new GpuSampler[capacity];
+			drawKeys = new long[capacity];
+		}
+
+		int readyCount = 0;
+		int maxIndexCount = 0;
+		uploadData.clear();
+		for (int i = 0; i < drawItemCount; i++) {
+			DrawItem item = drawItems.get(i);
+			if (item.mesh.instanceCount() == 0) continue;
+			ready[readyCount++] = item;
+			maxIndexCount = Math.max(maxIndexCount, item.mesh.indexCount());
+			uploadData.add(item.mesh.instanceBytes());
+		}
+		if (readyCount == 0) {
+			lastDrawExit = "nothing";
+			return;
+		}
+
+		Minecraft client = Minecraft.getInstance();
+		GpuTextureView lightmap = RenderCompat.lightmapView(client);
+		GpuTextureView overlay = RenderCompat.overlayView(client);
+		if (lightmap == null || overlay == null) {
+			lastDrawExit = "no-lightmap";
+			return;
+		}
+		lastDrawExit = "ok";
+
+		//? if >=1.21.11 {
+		GpuSampler clamp = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
+		//?} else {
+		/*GpuSampler clamp = null;
+		*///?}
+
+		// One upload for every mesh; each gets a slice of this frame's transient memory.
+		preparedSet = RenderCompat.uploadInstances(uploadData);
+		preparedCount = readyCount;
+		preparedMaxIndexCount = maxIndexCount;
+		preparedLightmap = lightmap;
+		preparedOverlay = overlay;
+		preparedClamp = clamp;
+		preparedTransforms = RenderCompat.writeTransforms();
+		prepared = true;
+	}
+
+	private void drawAllProfiled(RenderPass pass) {
+		if (!prepared) prepare();
+		if (!prepared) return;
+		prepared = false;
+		int readyCount = preparedCount;
+		int maxIndexCount = preparedMaxIndexCount;
+		GpuTextureView lightmap = preparedLightmap;
+		GpuTextureView overlay = preparedOverlay;
+		GpuSampler clamp = preparedClamp;
+		RenderCompat.InstanceSet instanceSet = preparedSet;
+		preparedLightmap = null;
+		preparedOverlay = null;
+		preparedSet = null;
+
+
+		//? if >=1.21.6 {
+		pass.pushDebugGroup(() -> "Display instancing");
+		//?}
+		// Every mesh made sure the shared quad index buffer was big enough when it was uploaded.
+		RenderCompat.beginDraw(pass, preparedTransforms, overlay, lightmap, clamp, maxIndexCount);
+		preparedTransforms = null;
+
+		pipelineIds.clear();
+		textureIds.clear();
+
+		// Opaque geometry does not depend on draw order, so it is grouped by pipeline and then texture:
+		// every setPipeline makes the pass resend all of its uniforms, which is the expensive part of
+		// a draw here. Blended and depth-less layers keep their submission order, which is what places
+		// them. DrawOrder turns all of that into one sortable number per draw.
+		int drawCount = 0;
+		for (int i = 0; i < readyCount; i++) {
+			RenderLayerInfo info = ready[i].info;
+
+			// The sampler is declared by every pipeline, so an untextured layer binds a stand-in.
+			GpuTextureView view = lightmap;
+			GpuSampler sampler = clamp;
+			if (info.hasTexture()) {
+				// A layer that wants a texture it has not got yet is skipped this frame.
+				AbstractTexture texture = info.resolveTexture();
+				if (texture == null) continue;
+				try {
+					view = RenderCompat.viewOf(texture);
+					sampler = info.samplerFor(texture);
+				} catch (IllegalStateException notInitialised) {
+					continue;
+				}
+			}
+			readyViews[i] = view;
+			readySamplers[i] = sampler;
+
+			drawKeys[drawCount++] = DrawOrder.key(
+					phaseOf(info), pipelineIds.idOf(ready[i].pipeline), textureIds.idOf(view), i);
+		}
+		DrawOrder.sort(drawKeys, drawCount);
+
+		// What the pass currently has bound, so a repeat of it is not sent again.
+		RenderCompat.PipelineHandle boundPipeline = null;
+		GpuTextureView boundView = null;
+		GpuSampler boundSampler = null;
+
+		for (int d = 0; d < drawCount; d++) {
+			int i = DrawOrder.indexOf(drawKeys[d]);
+			DrawItem item = ready[i];
+
+			if (item.pipeline != boundPipeline) {
+				item.pipeline.bind(pass);
+				boundPipeline = item.pipeline;
+			}
+			// A new pipeline re-applies the stored uniforms, Sampler0 included, so only a different
+			// texture needs setting.
+			if (readyViews[i] != boundView || readySamplers[i] != boundSampler) {
+				RenderCompat.bindTexture(pass, "Sampler0", readyViews[i], readySamplers[i]);
+				boundView = readyViews[i];
+				boundSampler = readySamplers[i];
+			}
+
+			RenderCompat.drawMesh(pass, instanceSet, i, item.mesh);
+
+			// Counted in instances, not draw calls: several displays sharing one mesh collapse
+			// into a single instanced draw, so counting calls would always look like a shortfall.
+			drawnLastFrame += item.mesh.instanceCount();
+			drawCallsLastFrame++;
+		}
+
+		// The views belong to textures that can be closed; do not hold them between frames.
+		java.util.Arrays.fill(readyViews, 0, readyCount, null);
+		java.util.Arrays.fill(readySamplers, 0, readyCount, null);
+		java.util.Arrays.fill(ready, 0, readyCount, null);
+
+		RenderCompat.endDraw(pass);
+		//? if >=1.21.6 {
+		pass.popDebugGroup();
+		//?}
+	}
+
+	public void close() {
+		//? if >=1.21.9 {
+		EntityModelInstancing.clear();
+		//?}
+		//? if <1.21.9 {
+		/*PartModelInstancing.clear();
+		*///?}
+		cache.clear();
+		meshPool.clear();
+	}
+
+	/** Convenience for the common case of a display that needs no colour change. */
+	public static final int NO_TINT = 0xFFFFFFFF;
+}
+//?}

@@ -1,0 +1,48 @@
+package kite.ultimateentityrenderer.client.mixin;
+
+//? if >=26.2 {
+
+//? if >=26.3 {
+import com.mojang.renderpearl.api.commands.RenderPass;
+//?} else {
+/*import com.mojang.blaze3d.systems.RenderPass;
+*///?}
+import kite.ultimateentityrenderer.client.instancing.DisplayInstancing;
+import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+/**
+ * The instanced draw has to go into a render pass that is already open on the world's targets, with
+ * projection, fog and lighting bound. Vanilla opens exactly that and hands it to the solid features;
+ * Fabric's level events carry no pass, so this is where our draw joins them.
+ */
+@Mixin(FeatureRenderDispatcher.PreparedFrame.class)
+public abstract class PreparedFrameMixin {
+	//? if >=26.3 {
+	@Inject(method = "executeSolid(Lcom/mojang/renderpearl/api/commands/RenderPass;)V", at = @At("RETURN"))
+	private void dro$drawInstances(RenderPass renderPass, CallbackInfo ci) {
+		DisplayInstancing.draw(renderPass);
+	}
+	//?} else {
+	/*// Before 26.3 the solid phase is handed no pass: each feature opens its own on the world's targets.
+	// So this opens one the same way, with the default uniforms bound, once the solid features are down.
+	// ponytail: targets the main render target (or the colour override when one is set); entities drawn
+	// into another target (item entity target under Fabulous graphics) are not handled - verify in-game.
+	@Inject(method = "executeSolid()V", at = @At("RETURN"))
+	private void dro$drawInstances(CallbackInfo ci) {
+		com.mojang.blaze3d.pipeline.RenderTarget target = net.minecraft.client.Minecraft.getInstance().gameRenderer.mainRenderTarget();
+		com.mojang.blaze3d.textures.GpuTextureView color = com.mojang.blaze3d.systems.RenderSystem.outputColorTextureOverride != null
+				? com.mojang.blaze3d.systems.RenderSystem.outputColorTextureOverride
+				: target.getColorTextureView();
+		try (RenderPass pass = com.mojang.blaze3d.systems.RenderSystem.getDevice().createCommandEncoder().createRenderPass(
+				() -> "Display instancing", color, java.util.Optional.empty(), target.getDepthTextureView(), java.util.OptionalDouble.empty())) {
+			com.mojang.blaze3d.systems.RenderSystem.bindDefaultUniforms(pass);
+			DisplayInstancing.draw(pass);
+		}
+	}
+	*///?}
+}
+//?}
