@@ -191,31 +191,31 @@ for f, c in code.items():
         if m.group(1) not in known:
             fail('NO SUCH ENUM CONSTANT', f, '->', m.group(1))
 
-# ---- the README's config example must match the real fields, or it teaches settings that
+# ---- the design doc's (docs/DESIGN.md) config example must match the real fields, or it teaches settings that
 # silently do nothing. Gson ignores unknown keys, so a stale example never fails at runtime.
 import json
-if os.path.isfile('README.md'):
-    doc = open('README.md', encoding='utf-8').read()
+if os.path.isfile('docs/DESIGN.md'):
+    doc = open('docs/DESIGN.md', encoding='utf-8').read()
     block = re.search(r'```json\n(\{.*?\n\})\n```', doc, re.S)
     if block:
         try:
             example = json.loads(block.group(1))
         except Exception as e:
             example = None
-            fail('README CONFIG', 'example is not valid JSON:', e)
+            fail('DESIGN CONFIG', 'example is not valid JSON:', e)
         if example is not None:
             top = set(re.findall(r'^\tpublic [\w.]+ (\w+)\s*=', cfgsrc, re.M))
             for k in example:
-                if k not in top: fail('README CONFIG', 'no such top-level setting:', k)
+                if k not in top: fail('DESIGN CONFIG', 'no such top-level setting:', k)
             for k in top:
-                if k not in example: fail('README CONFIG', 'setting missing from example:', k)
+                if k not in example: fail('DESIGN CONFIG', 'setting missing from example:', k)
             for name, fields in sections.items():
                 key = name[0].lower() + name[1:]
                 if key in example and isinstance(example[key], dict):
                     for k in example[key]:
-                        if k not in fields: fail('README CONFIG', f'no such {key} setting:', k)
+                        if k not in fields: fail('DESIGN CONFIG', f'no such {key} setting:', k)
                     for k in fields:
-                        if k not in example[key]: fail('README CONFIG', f'{key} setting missing:', k)
+                        if k not in example[key]: fail('DESIGN CONFIG', f'{key} setting missing:', k)
 
 print(f'files: {len(srcs)}   PROBLEMS: {bad}')
 sys.exit(1 if bad else 0)

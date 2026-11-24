@@ -16,7 +16,7 @@
 			"kite.ultimateentityrenderer.merged.Entry"
 		],
 		"modmenu": [
-			"kite.ultimateentityrenderer.merged.ModMenuHook::API"
+			"kite.ultimateentityrenderer.merged.ModMenuEntry"
 		]
 	},
 	"mixins": [
