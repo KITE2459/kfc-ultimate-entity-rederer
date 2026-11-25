@@ -11,6 +11,12 @@
 
 디스플레이 엔티티, 아이템 액자, 떨어진 아이템, 몹이 한곳에 많이 모이면(건축물, 맵아트, 홀로그램, 로비, 농장) 보통 FPS가 크게 떨어집니다. 바닐라는 엔티티를 매 프레임 하나씩 따로 그리기 때문입니다. 이 모드는 같은 모델끼리 묶어 GPU가 몇 번의 호출로 한꺼번에 그리게 합니다.
 
+### 왜 FPS가 떨어질까요?
+
+병목은 GPU가 아니라 **CPU**입니다. 바닐라는 엔티티 하나하나에 대해 **매 프레임 CPU가 정점 데이터를 새로 만들고**, 엔티티마다 따로 그리기 명령을 보냅니다. 똑같이 생긴 엔티티가 수천 개여도 같은 계산을 수천 번 되풀이하고, 그동안 GPU는 CPU가 일감을 넘겨주기를 기다립니다. 엔티티가 늘수록 렌더 스레드(CPU 한 코어)가 한계에 닿고 프레임이 급격히 떨어집니다.
+
+이 모드는 같은 모델의 정점을 **한 번만** 만들어 GPU에 올려 두고, 매 프레임에는 위치 같은 인스턴스 정보만 넘겨서 이 반복 작업을 없앱니다.
+
 ### 무엇을 하나요
 
 #### 🚀 GPU 인스턴싱
@@ -124,6 +130,12 @@
 **Client-side Fabric mod that makes entity-heavy scenes render much faster.** One jar covers every version from **1.21 to 26.3**.
 
 Lots of display entities, item frames, dropped items or mobs in one place (builds, map art, holograms, lobbies, farms) usually make FPS collapse. Vanilla draws each entity one by one, every frame. This mod draws all copies of the same model together on the GPU in a few calls.
+
+### Why does FPS drop?
+
+The bottleneck is the **CPU**, not the GPU. For every single entity, vanilla **rebuilds the vertex data on the CPU every frame** and sends a separate draw command. A few thousand identical entities mean the same work repeated a few thousand times, while the GPU sits waiting for the CPU to hand it work. As the entity count grows, the render thread (one CPU core) hits its limit and FPS collapses.
+
+This mod builds the vertices of each model **once**, keeps them on the GPU, and each frame only sends small per-instance data such as the position, which removes that repeated work.
 
 ### What it does
 
