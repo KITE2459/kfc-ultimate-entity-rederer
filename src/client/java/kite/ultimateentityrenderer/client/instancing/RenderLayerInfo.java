@@ -118,6 +118,12 @@ public record RenderLayerInfo(
 			return Optional.empty();
 		}
 
+		// Our shader is a copy of vanilla's: a pack that replaces the layer's own shader would be applied to
+		// the vanilla draw only, so the same display would look different depending on the path it takes.
+		if (shaderOverridden(shaderPath(pipeline, true)) || shaderOverridden(shaderPath(pipeline, false))) {
+			return Optional.empty();
+		}
+
 		// Raster state is taken from the layer's own pipeline and handed to ours unchanged, so
 		// reverse-Z, blend functions and depth bias are whatever vanilla says rather than a copy of it.
 		ColorTargetState color = RenderCompat.firstColorTarget(pipeline);
@@ -153,6 +159,35 @@ public record RenderLayerInfo(
 		*///?} else {
 		/*return RenderPipeline.of(layer);
 		*///?}
+	}
+
+	private static final java.util.Map<String, Boolean> OVERRIDDEN = new java.util.concurrent.ConcurrentHashMap<>();
+
+	/** Resource reload: which packs provide which shader may have changed. */
+	public static void forgetShaderOverrides() {
+		OVERRIDDEN.clear();
+	}
+
+	/** @param path a shader id path such as {@code core/entity}; true when a pack other than vanilla supplies its source. */
+	private static boolean shaderOverridden(String path) {
+		if (path.isEmpty()) return false;
+		return OVERRIDDEN.computeIfAbsent(path, p -> {
+			try {
+				// .vsh/.fsh from 1.21.5, a .json program definition before.
+				for (String ext : new String[] {".vsh", ".fsh", ".json"}) {
+					//? if >=1.21.11 {
+					Identifier id = Identifier.fromNamespaceAndPath("minecraft", "shaders/" + p + ext);
+					//?} else {
+					/*ResourceLocation id = ResourceLocation.fromNamespaceAndPath("minecraft", "shaders/" + p + ext);
+					*///?}
+					var resource = Minecraft.getInstance().getResourceManager().getResource(id);
+					if (resource.isPresent() && !"vanilla".equals(resource.get().sourcePackId())) return true;
+				}
+			} catch (Throwable ignored) {
+				// cannot tell: instance as before
+			}
+			return false;
+		});
 	}
 
 	private static boolean hasFlag(RenderPipeline pipeline, String flag) {

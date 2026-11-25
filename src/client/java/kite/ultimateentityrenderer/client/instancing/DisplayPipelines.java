@@ -137,6 +137,16 @@ public final class DisplayPipelines {
 		*///?}
 	}
 
+	/**
+	 * A resource reload recompiles the device's pipelines and deletes the old ones, so the handles kept from
+	 * before point at GL programs and vertex arrays that no longer exist (a server resource pack applied
+	 * in-world was enough: thousands of GL errors per frame, and a driver crash on some NVIDIA drivers).
+	 * The {@code RenderPipeline} descriptions stay; the next {@link #get} compiles them again.
+	 */
+	public void forgetCompiled() {
+		handles.clear();
+	}
+
 	public int size() {
 		return pipelines.size();
 	}

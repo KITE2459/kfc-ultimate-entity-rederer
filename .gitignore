@@ -41,3 +41,6 @@ replay_*.log
 
 # built jars
 versions/all/
+
+# crash reports sent by testers (contain machine details)
+crash-report/

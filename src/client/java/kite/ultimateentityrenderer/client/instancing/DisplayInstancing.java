@@ -127,6 +127,8 @@ public final class DisplayInstancing {
 	/** Meshes hold GL objects tied to the current resource pack, so they go on reload. */
 	public static void invalidate() {
 		MANAGER.close();
+		DisplayPipelines.INSTANCE.forgetCompiled();
+		RenderLayerInfo.forgetShaderOverrides();
 	}
 }
 //?}

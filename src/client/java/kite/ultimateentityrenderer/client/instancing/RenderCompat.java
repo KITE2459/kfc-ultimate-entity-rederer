@@ -147,6 +147,15 @@ public final class RenderCompat {
 		}
 		*///?}
 
+		/** True once the device has deleted what this handle points at, which a resource reload does. */
+		public boolean isClosed() {
+			//? if >=26.3 {
+			return pipeline.isClosed();
+			//?} else {
+			/*return false;
+			*///?}
+		}
+
 		public void bind(RenderPass pass) {
 			//? if >=1.21.6 {
 			pass.setPipeline(pipeline);

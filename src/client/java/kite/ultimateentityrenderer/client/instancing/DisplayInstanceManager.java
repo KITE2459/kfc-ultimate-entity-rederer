@@ -129,6 +129,12 @@ public final class DisplayInstanceManager {
 	public void beginFrame() {
 		beginFrameCalls++;
 
+		if (stalePipelines) {
+			stalePipelines = false;
+			DisplayPipelines.INSTANCE.forgetCompiled();
+			cache.requestClear();
+		}
+
 		// Budgeted against the pool rather than the key count: one DisplayMesh can hold several
 		// pooled meshes, and the pool is what owns the GPU buffers.
 		if (meshPool.size() >= DroConfig.get().instancing.maxMeshes) {
@@ -371,6 +377,9 @@ public final class DisplayInstanceManager {
 		}
 	}
 
+	/** Set by a draw that met a pipeline the device had already deleted; the next frame rebuilds the meshes. */
+	private boolean stalePipelines;
+
 	// What prepare() worked out, used by the draw that follows it in the same frame.
 	private boolean prepared;
 	private int preparedCount;
@@ -479,6 +488,12 @@ public final class DisplayInstanceManager {
 		// them. DrawOrder turns all of that into one sortable number per draw.
 		int drawCount = 0;
 		for (int i = 0; i < readyCount; i++) {
+			// A reload deleted this pipeline after the mesh was built: setting it would crash some drivers.
+			// Skip it now; the next frame forgets the handles and rebuilds the meshes (see beginFrame).
+			if (ready[i].pipeline.isClosed()) {
+				stalePipelines = true;
+				continue;
+			}
 			RenderLayerInfo info = ready[i].info;
 
 			// The sampler is declared by every pipeline, so an untextured layer binds a stand-in.
@@ -552,6 +567,17 @@ public final class DisplayInstanceManager {
 		*///?}
 		cache.clear();
 		meshPool.clear();
+		// A reload can land between collecting a frame and drawing it. What was collected points at the meshes
+		// just closed and at pipelines the reload recompiled, so that frame draws nothing (vanilla draws any
+		// display submitted after this) instead of using deleted GL objects.
+		for (int i = 0; i < drawItemCount; i++) {
+			DrawItem item = drawItems.get(i);
+			item.info = null;
+			item.mesh = null;
+			item.pipeline = null;
+		}
+		drawItemCount = 0;
+		collecting = false;
 	}
 
 	/** Convenience for the common case of a display that needs no colour change. */
