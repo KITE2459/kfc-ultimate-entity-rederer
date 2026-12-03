@@ -68,17 +68,19 @@ public sealed interface DisplayMeshKey {
 			//?} else {
 			/*net.minecraft.client.renderer.RenderType renderType,
 			*///?}
-			Object uvMapping) implements DisplayMeshKey {
+			Object uvMapping,
+			// Drawn with a tint alpha below 255: its blended layers have to go down the sorted draw.
+			boolean faded) implements DisplayMeshKey {
 		@Override
 		public boolean equals(Object other) {
 			return other instanceof ModelPart key
-					&& key.part == part && key.renderType == renderType && key.uvMapping == uvMapping;
+					&& key.part == part && key.renderType == renderType && key.uvMapping == uvMapping && key.faded == faded;
 		}
 
 		@Override
 		public int hashCode() {
 			return (System.identityHashCode(part) * 31 + System.identityHashCode(renderType)) * 31
-					+ System.identityHashCode(uvMapping);
+					+ System.identityHashCode(uvMapping) + (faded ? 7 : 0);
 		}
 	}
 

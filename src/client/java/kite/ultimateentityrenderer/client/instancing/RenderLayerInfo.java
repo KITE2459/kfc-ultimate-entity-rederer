@@ -148,7 +148,7 @@ public record RenderLayerInfo(
 				depth,
 				background,
 				hasFlag(pipeline, "EMISSIVE"),
-				hasFlag(pipeline, "NO_OVERLAY"),
+				hasFlag(pipeline, "NO_OVERLAY") || shaderPath(pipeline, true).equals(ITEM_ENTITY_SHADER),
 				hasFlag(pipeline, "PER_FACE_LIGHTING"),
 				samplerOverrideOf(layer));
 
@@ -334,10 +334,13 @@ public record RenderLayerInfo(
 		}
 	}
 
+	// What a faded (invisible teammate) mob draws with before 26.1: lit, cut out after the tint, no overlay.
+	private static final String ITEM_ENTITY_SHADER = "core/rendertype_item_entity_translucent_cull";
+
 	// 1.21.5 and later have one entity shader with switches; 1.21.4 and older have one per layer family. The
 	// ones that are the entity shader's cutout, translucent, solid or armour variants, or the eyes layer.
 	private static boolean isEntityShader(String path) {
-		if (path.equals("core/entity")) return true;
+		if (path.equals("core/entity") || path.equals(ITEM_ENTITY_SHADER)) return true;
 		//? if <1.21.5 {
 		/*return path.startsWith("core/rendertype_entity_")
 				&& !path.contains("decal") && !path.contains("glint") && !path.contains("alpha") && !path.contains("shadow")

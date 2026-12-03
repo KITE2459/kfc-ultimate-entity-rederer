@@ -33,6 +33,7 @@ public final class PartModelInstancing {
 
 	// Root part, then render type, both by identity.
 	private static final Map<ModelPart, Map<RenderType, Plan>> PLANS = new IdentityHashMap<>();
+	private static final Map<ModelPart, Map<RenderType, Plan>> FADED_PLANS = new IdentityHashMap<>();
 
 	// The buffers BufferSource.getBuffer handed out most recently, with the layer each one is for.
 	private static final int RING = 16;
@@ -109,6 +110,7 @@ public final class PartModelInstancing {
 
 	public static void clear() {
 		PLANS.clear();
+		FADED_PLANS.clear();
 	}
 
 	// @return true when the tree was recorded as instances and the vanilla render must be cancelled
@@ -128,14 +130,9 @@ public final class PartModelInstancing {
 			cache.countSkip("model: outline layer");
 			return false;
 		}
-		// A model faded by its tint (a see-through teammate, a ghost) needs vanilla's sorting.
-		if ((color >>> 24) != 0xFF && !DroConfig.get().instancing.translucentTextures) {
-			cache.countSkip("model: translucent tint");
-			return false;
-		}
-
 		try {
-			Plan plan = plan(root, renderType, manager);
+			// A model faded by its tint (a see-through teammate, a ghost) is drawn sorted.
+			Plan plan = plan(root, renderType, manager, (color >>> 24) != 0xFF);
 			if (plan == null || plan == REFUSED) return false;
 
 			SCRATCH.last().pose().set(poseStack.last().pose());
@@ -155,14 +152,14 @@ public final class PartModelInstancing {
 		return true;
 	}
 
-	private static Plan plan(ModelPart root, RenderType renderType, DisplayInstanceManager manager) {
-		Map<RenderType, Plan> byType = PLANS.computeIfAbsent(root, p -> new IdentityHashMap<>());
+	private static Plan plan(ModelPart root, RenderType renderType, DisplayInstanceManager manager, boolean faded) {
+		Map<RenderType, Plan> byType = (faded ? FADED_PLANS : PLANS).computeIfAbsent(root, p -> new IdentityHashMap<>());
 		Plan known = byType.get(renderType);
 		if (known != null) return known;
 
 		DisplayMeshCache cache = manager.cache();
 		Map<ModelPart, DisplayMesh> meshes = new IdentityHashMap<>();
-		if (!collect(root, renderType, cache, byType, meshes)) {
+		if (!collect(root, renderType, cache, byType, meshes, faded)) {
 			return byType.get(renderType) == REFUSED ? REFUSED : null;
 		}
 
@@ -176,9 +173,10 @@ public final class PartModelInstancing {
 
 	// false when some part has no mesh yet or never will (null result), or the layer cannot be reproduced (REFUSED stored)
 	private static boolean collect(
-			ModelPart part, RenderType renderType, DisplayMeshCache cache, Map<RenderType, Plan> byType, Map<ModelPart, DisplayMesh> meshes) {
+			ModelPart part, RenderType renderType, DisplayMeshCache cache, Map<RenderType, Plan> byType, Map<ModelPart, DisplayMesh> meshes,
+			boolean faded) {
 		if (!part.isEmpty()) {
-			DisplayMeshKey key = new DisplayMeshKey.ModelPart(part, renderType, null);
+			DisplayMeshKey key = new DisplayMeshKey.ModelPart(part, renderType, null, faded);
 			DisplayMesh mesh = cache.get(key, (stack, buffers) -> {
 				VertexConsumer target = buffers.getBuffer(renderType);
 				((ModelPartAccessor) (Object) part).dro$compile(
@@ -199,7 +197,7 @@ public final class PartModelInstancing {
 			meshes.put(part, mesh);
 		}
 		for (ModelPart child : ((ModelPartAccessor) (Object) part).dro$children().values()) {
-			if (!collect(child, renderType, cache, byType, meshes)) return false;
+			if (!collect(child, renderType, cache, byType, meshes, faded)) return false;
 		}
 		return true;
 	}

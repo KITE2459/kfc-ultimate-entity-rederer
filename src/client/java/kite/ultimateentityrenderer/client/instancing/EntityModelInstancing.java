@@ -53,6 +53,7 @@ public final class EntityModelInstancing {
 	 * triple, so a lookup allocates nothing. {@link #NO_MAPPING} stands in for "no UV mapping".
 	 */
 	private static final Map<Model<?>, Map<RenderType, Map<Object, Plan>>> PLANS = new IdentityHashMap<>();
+	private static final Map<Model<?>, Map<RenderType, Map<Object, Plan>>> FADED_PLANS = new IdentityHashMap<>();
 	private static final Object NO_MAPPING = new Object();
 
 	/** Records an instance for each part the walk draws. One reused object, so a model costs no allocation. */
@@ -94,6 +95,7 @@ public final class EntityModelInstancing {
 	/** Called when the meshes the plans point at are closed. */
 	public static void clear() {
 		PLANS.clear();
+		FADED_PLANS.clear();
 	}
 
 	/**
@@ -136,14 +138,9 @@ public final class EntityModelInstancing {
 			cache.countSkip("model: outline layer");
 			return false;
 		}
-		// A model faded by its tint (a see-through teammate, a ghost) needs vanilla's sorting.
-		if ((tintedColor >>> 24) != 0xFF && !DroConfig.get().instancing.translucentTextures) {
-			cache.countSkip("model: translucent tint");
-			return false;
-		}
-
 		try {
-			Plan plan = plan(model, renderType, uvMapping, manager);
+			// A model faded by its tint (a see-through teammate, a ghost) is drawn sorted.
+			Plan plan = plan(model, renderType, uvMapping, manager, (tintedColor >>> 24) != 0xFF);
 			if (plan == null || plan == REFUSED) return false;
 
 			((Model<Object>) model).setupAnim(state);
@@ -169,8 +166,8 @@ public final class EntityModelInstancing {
 	 * @return the plan, or null while some part has no mesh yet (a skin still arriving) or never will;
 	 * {@link #REFUSED} when the layers cannot be reproduced at all.
 	 */
-	private static Plan plan(Model<?> model, RenderType renderType, Object uvMapping, DisplayInstanceManager manager) {
-		Map<Object, Plan> byMapping = PLANS
+	private static Plan plan(Model<?> model, RenderType renderType, Object uvMapping, DisplayInstanceManager manager, boolean faded) {
+		Map<Object, Plan> byMapping = (faded ? FADED_PLANS : PLANS)
 				.computeIfAbsent(model, m -> new IdentityHashMap<>())
 				.computeIfAbsent(renderType, t -> new IdentityHashMap<>());
 		Object planKey = uvMapping == null ? NO_MAPPING : uvMapping;
@@ -183,7 +180,7 @@ public final class EntityModelInstancing {
 		for (ModelPart part : model.allParts()) {
 			if (part.isEmpty()) continue;
 
-			DisplayMeshKey key = new DisplayMeshKey.ModelPart(part, renderType, uvMapping);
+			DisplayMeshKey key = new DisplayMeshKey.ModelPart(part, renderType, uvMapping, faded);
 			DisplayMesh mesh = cache.get(key, (stack, buffers) -> {
 				// A UV mapping rewrites the part's 0..1 UVs into a sprite's region; it is static, so it is
 				// applied here and baked in.

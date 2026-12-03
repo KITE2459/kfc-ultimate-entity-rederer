@@ -312,7 +312,7 @@ public final class DisplayMeshCache {
 				return DisplayMesh.empty();
 			}
 
-			DisplayMesh mesh = DisplayMesh.from(captured, filter);
+			DisplayMesh mesh = DisplayMesh.from(captured, filter, key instanceof DisplayMeshKey.ModelPart modelPart && modelPart.faded());
 			if (!mesh.isSupported()) buildFailure = DisplayMesh.failure;
 			return mesh.isSupported() ? mesh : null;
 		} catch (Throwable t) {

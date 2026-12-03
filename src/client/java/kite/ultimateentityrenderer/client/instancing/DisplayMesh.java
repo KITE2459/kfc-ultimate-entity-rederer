@@ -109,7 +109,7 @@ public final class DisplayMesh {
 	/** Why the last {@link #from} returned an unsupported mesh; read straight after, render thread only. */
 	public static String failure = "";
 
-	public static DisplayMesh from(CapturedBlockModel captured, LayerFilter filter) {
+	public static DisplayMesh from(CapturedBlockModel captured, LayerFilter filter, boolean faded) {
 		List<Layer> layers = new ArrayList<>(captured.layerCount());
 		java.util.Set<TextureAtlasSprite> sprites = new java.util.LinkedHashSet<>(0);
 		boolean supported = captured.layerCount() > 0;
@@ -152,7 +152,7 @@ public final class DisplayMesh {
 			// Half-transparent pixels need vanilla's sorting. Text keeps its own blended path.
 			boolean translucent = info.get().blends() && info.get().hasTexture() && !info.get().isTextLayer()
 					&& !DroConfig.get().instancing.translucentTextures
-					&& AnimatedSpriteScan.translucent(info.get(), captured.floatData(index), vertexCount);
+					&& (faded || AnimatedSpriteScan.translucent(info.get(), captured.floatData(index), vertexCount));
 			// An animated sprite keeps a fixed place in the atlas - the animation swaps the pixels
 			// there - so the baked UVs stay right and only the sprite's own ticking has to be kept
 			// alive. Collect them and instance the mesh anyway.
@@ -334,7 +334,8 @@ public final class DisplayMesh {
 		uploaded = true;
 
 		for (Layer layer : layers) {
-			layer.mesh = pool.get(layer.staging, layer.quadCount, layer.info.poolStateKey());
+			// A sorted layer keeps a pool slot of its own: its records go down a different draw.
+			layer.mesh = pool.get(layer.staging, layer.quadCount, layer.info.poolStateKey() * 31 + (layer.sorted ? 1 : 0));
 
 			MemoryUtil.memFree(layer.staging);
 			layer.staging = null;
