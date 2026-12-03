@@ -139,6 +139,8 @@ public final class DisplayInstanceManager {
 	 */
 	public void beginFrame() {
 		beginFrameCalls++;
+		earlyPass = false;
+		earlyDrawn = false;
 
 		if (stalePipelines) {
 			stalePipelines = false;
@@ -395,6 +397,19 @@ public final class DisplayInstanceManager {
 	/** Set by a draw that met a pipeline the device had already deleted; the next frame rebuilds the meshes. */
 	private boolean stalePipelines;
 
+	// 1.21.9 - 1.21.11 draw in two parts, one on each side of vanilla's translucent features: set for the call
+	// that draws the first, and once it has.
+	boolean earlyPass;
+	private boolean earlyDrawn;
+
+	/**
+	 * What can go before vanilla's translucent geometry, which then blends over it: depth writers but for text,
+	 * and but for armour and eyes, which vanilla submits in a later order than bodies, after the name tags.
+	 */
+	private static boolean drawsEarly(RenderLayerInfo info) {
+		return info.depthTest() && info.writeDepth() && !info.isTextLayer() && !info.liesOverBody();
+	}
+
 	// What prepare() worked out, used by the draw that follows it in the same frame.
 	private boolean prepared;
 	private int preparedCount;
@@ -412,6 +427,7 @@ public final class DisplayInstanceManager {
 	 * call this before opening the pass; the others let {@link #drawAll} call it.
 	 */
 	public void prepare() {
+		if (earlyDrawn) return; // the second part draws what the first one prepared
 		prepared = false;
 		if (!collecting) {
 			lastDrawExit = "not-collecting";
@@ -499,7 +515,8 @@ public final class DisplayInstanceManager {
 	private void drawAllProfiled(RenderPass pass) {
 		if (!prepared) prepare();
 		if (!prepared) return;
-		prepared = false;
+		boolean early = earlyPass;
+		prepared = early;
 		int readyCount = preparedCount;
 		int maxIndexCount = preparedMaxIndexCount;
 		GpuTextureView lightmap = preparedLightmap;
@@ -530,6 +547,7 @@ public final class DisplayInstanceManager {
 				continue;
 			}
 			RenderLayerInfo info = ready[i].info;
+			if ((early || earlyDrawn) && drawsEarly(info) != early) continue;
 
 			// The sampler is declared by every pipeline, so an untextured layer binds a stand-in.
 			GpuTextureView view = lightmap;
@@ -581,6 +599,15 @@ public final class DisplayInstanceManager {
 			// into a single instanced draw, so counting calls would always look like a shortfall.
 			drawnLastFrame += item.mesh.instanceCount();
 			drawCallsLastFrame++;
+		}
+
+		earlyDrawn = early;
+		if (early) {
+			RenderCompat.endDraw(pass);
+			//? if >=1.21.6 {
+			pass.popDebugGroup();
+			//?}
+			return;
 		}
 
 		// The views belong to textures that can be closed; do not hold them between frames.

@@ -87,6 +87,19 @@ public final class DisplayInstancing {
 		if (!shaderPackActive) MANAGER.prepare();
 	}
 
+	//? if >=1.21.9 && <26.1 {
+	/*// Called by FeatureRenderDispatcherAllMixin before each order's models; only the first call finds a frame.
+	public static void drawEarly() {
+		if (shaderPackActive || !MANAGER.isCollecting()) return;
+		MANAGER.earlyPass = true;
+		try {
+			RenderCompat.drawOnMainTarget();
+		} finally {
+			MANAGER.earlyPass = false;
+		}
+	}
+	*///?}
+
 	public static void draw(RenderPass pass) {
 		if (!shaderPackActive) MANAGER.drawAll(pass);
 	}

@@ -444,6 +444,11 @@ public record RenderLayerInfo(
 		return colorTarget.blendFunction().isPresent();
 	}
 
+	/** Armour, eyes and the like: entity layers without a hurt overlay of their own. */
+	public boolean liesOverBody() {
+		return hasFlag(pipelineOf(layer), "NO_OVERLAY");
+	}
+
 	/** Glyph and see-through text layers. */
 	public boolean isTextLayer() {
 		String path = shaderPath(pipelineOf(layer), false);
