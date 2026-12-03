@@ -195,6 +195,7 @@ final class SortedDraws {
 			InstancedMesh mesh = meshes.get(m);
 			pipeline.bind(pass);
 			RenderCompat.bindTexture(pass, "Sampler0", view, sampler);
+			RenderCompat.applyGlint(pass, info);
 			//? if >=26.2 {
 			pass.setVertexBuffer(0, mesh.vertexBuffer().slice());
 			pass.setVertexBuffer(1, uploaded.slice(runOffset[run], (long) runLength[run] * STRIDE));

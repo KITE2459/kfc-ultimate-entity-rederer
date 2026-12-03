@@ -92,6 +92,12 @@ public final class EntityModelInstancing {
 		inEntity = false;
 	}
 
+	/**
+	 * Set while armour is submitted whose glint is a second submit: that pass draws only where its depth equals
+	 * what is already there, which holds for vanilla's own vertices and not for ours.
+	 */
+	public static boolean glintPassFollows;
+
 	/** Called when the meshes the plans point at are closed. */
 	public static void clear() {
 		PLANS.clear();
@@ -136,6 +142,10 @@ public final class EntityModelInstancing {
 		// drawn at the end of the solid pass rather than ordered by vanilla's translucency pass.
 		if (renderType.isOutline()) {
 			cache.countSkip("model: outline layer");
+			return false;
+		}
+		if (glintPassFollows) {
+			cache.countSkip("model: glint pass follows");
 			return false;
 		}
 		try {

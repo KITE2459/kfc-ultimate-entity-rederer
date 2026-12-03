@@ -88,7 +88,16 @@ public record RenderLayerInfo(
 		boolean emissive,
 		boolean noOverlay,
 		boolean perFaceLighting,
-		java.util.function.Supplier<GpuSampler> samplerOverride) {
+		java.util.function.Supplier<GpuSampler> samplerOverride,
+		// Enchant glint drawn by the layer's own shader (26.3); null for every other layer.
+		Glint glint) {
+
+	/** What a glint layer adds: its scrolling texture matrix, rebuilt every frame, and the glint texture. */
+	public record Glint(
+			Object transform,
+			java.util.function.Supplier<org.joml.Matrix4f> matrix,
+			java.util.function.Supplier<AbstractTexture> texture) {
+	}
 
 	private static final String SAMPLER0 = "Sampler0";
 
@@ -136,6 +145,19 @@ public record RenderLayerInfo(
 		if (color == null) color = ColorTargetState.DEFAULT;
 		DepthStencilState depth = RenderCompat.depthState(pipeline);
 
+		Glint glint = null;
+		//? if >=26.3 {
+		// A pass over geometry drawn before it (a patterned shield's glint): it needs that exact depth, which
+		// nothing orders for us. The item it belongs to stays vanilla as a whole.
+		if (depth != null && depth.depthTest() == CompareOp.EQUAL) return Optional.empty();
+		if (hasFlag(pipeline, "GLINT")) {
+			// The special form (a compass's or clock's flat glint) reads another vertex attribute.
+			if (hasFlag(pipeline, "GLINT_SPECIAL")) return Optional.empty();
+			glint = glintOf(layer);
+			if (glint == null) return Optional.empty();
+		}
+		//?}
+
 		RenderLayerInfo info = new RenderLayerInfo(
 				layer,
 				texture,
@@ -150,11 +172,29 @@ public record RenderLayerInfo(
 				hasFlag(pipeline, "EMISSIVE"),
 				hasFlag(pipeline, "NO_OVERLAY") || shaderPath(pipeline, true).equals(ITEM_ENTITY_SHADER),
 				hasFlag(pipeline, "PER_FACE_LIGHTING"),
-				samplerOverrideOf(layer));
+				samplerOverrideOf(layer),
+				glint);
 
 		logOnce(info, pipeline);
 		return Optional.of(info);
 	}
+
+	//? if >=26.3 {
+	private static Glint glintOf(RenderType layer) {
+		try {
+			RenderSetupAccessor setup = (RenderSetupAccessor) (Object) ((RenderTypeAccessor) (Object) layer).dro$setup();
+			Object binding = setup.dro$textures().get("GlintSampler");
+			if (binding == null) return null;
+			Identifier id = ((TextureBindingAccessor) binding).dro$location();
+			var transform = setup.dro$textureTransform();
+			// loaded now: the first load uploads, which the encoder refuses once vanilla's pass is open
+			Minecraft.getInstance().getTextureManager().getTexture(id);
+			return new Glint(transform, transform::createMatrix, () -> Minecraft.getInstance().getTextureManager().getTexture(id));
+		} catch (Throwable ignored) {
+			return null;
+		}
+	}
+	//?}
 
 	/** The layer's pipeline: a public method from 1.21.9, a private field before. */
 	static RenderPipeline pipelineOf(RenderType layer) {
@@ -302,8 +342,8 @@ public record RenderLayerInfo(
 
 	/**
 	 * Whether this layer is vanilla's entity shader using only switches the instanced shader reproduces:
-	 * per-face lighting, no cardinal lighting, emissive (no lightmap), no overlay, cutout. Anything else
-	 * the entity shader can be switched to - glint and its scrolling texture matrix, a texture matrix
+	 * per-face lighting, no cardinal lighting, emissive (no lightmap), no overlay, cutout, armour's glint (26.3). Anything else
+	 * the entity shader can be switched to - a texture matrix
 	 * (energy swirl, breeze wind), dissolve - is not reproduced, and instancing one of those would draw
 	 * it wrong, so they are refused.
 	 *
@@ -321,10 +361,14 @@ public record RenderLayerInfo(
 			}
 			for (String flag : pipeline.getShaderDefines().flags()) {
 				if (!flag.equals("PER_FACE_LIGHTING") && !flag.equals("NO_CARDINAL_LIGHTING")
-						&& !flag.equals("EMISSIVE") && !flag.equals("NO_OVERLAY")) {
+						&& !flag.equals("EMISSIVE") && !flag.equals("NO_OVERLAY") && !flag.equals("GLINT")) {
 					return false;
 				}
 			}
+			// Of the models that glint in their own shader only armour (no overlay) is taken. A patterned shield's
+			// base does too, but a separate glint pass follows it, which would lose the depth it matches.
+			var flags = pipeline.getShaderDefines().flags();
+			if (flags.contains("GLINT") && !flags.contains("NO_OVERLAY")) return false;
 			for (String name : pipeline.getShaderDefines().values().keySet()) {
 				if (!name.equals("ALPHA_CUTOUT")) return false;
 			}
@@ -392,6 +436,7 @@ public record RenderLayerInfo(
 		key = key * 31 + (background ? 1 : 0);
 		// Same texture through a different sampler is a different draw, so it must not share a mesh.
 		key = key * 31 + System.identityHashCode(samplerOverride);
+		if (glint != null) key = key * 31 + System.identityHashCode(glint.transform());
 		return key;
 	}
 
@@ -399,7 +444,7 @@ public record RenderLayerInfo(
 	public PipelineKey pipelineKey() {
 		return new PipelineKey(
 				alphaCutout, alphaCutoutAfterTint, intensityTexture, hasTexture(), cull, cardinalLighting, colorTarget, depth,
-				emissive, noOverlay, perFaceLighting);
+				emissive, noOverlay, perFaceLighting, glint != null);
 	}
 
 	public record PipelineKey(
@@ -413,7 +458,8 @@ public record RenderLayerInfo(
 			DepthStencilState depth,
 			boolean emissive,
 			boolean noOverlay,
-			boolean perFaceLighting) {
+			boolean perFaceLighting,
+			boolean glint) {
 	}
 
 	/**

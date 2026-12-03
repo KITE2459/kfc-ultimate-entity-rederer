@@ -301,26 +301,28 @@ public final class IntegrityCheck {
 	}
 
 	/** What a 1.4.6 key was made of, as plain values: two states shared a mesh exactly when these were equal. */
-	private record OldLayer(int quadsIdentity, ItemTransform transform, Matrix4f local, List<Integer> tints, int specialIdentity, Object argument) {
+	private record OldLayer(int quadsIdentity, ItemTransform transform, Matrix4f local, List<Integer> tints, int specialIdentity, Object argument,
+			ItemStackRenderState.FoilType foil) {
 	}
 
 	private record OldKey(ItemDisplayContext context, List<OldLayer> layers) {
 	}
 
-	/** The 1.4.6 derivation: no key for an animated or empty state or one with glint, else every layer's parts. */
+	/** The 1.4.6 derivation, except that the plain glint is part of the key now instead of ruling one out. */
 	private static OldKey oldKey(FakeState state) {
 		if (state.animated || state.count == 0) return null;
 		List<OldLayer> layers = new ArrayList<>();
 		for (int i = 0; i < state.count; i++) {
 			FakeLayer layer = state.layers[i];
-			if (layer.foil != ItemStackRenderState.FoilType.NONE) return null;
+			if (layer.foil == ItemStackRenderState.FoilType.SPECIAL) return null;
 			layers.add(new OldLayer(
 					System.identityHashCode(layer.quads),
 					layer.transform,
 					new Matrix4f(layer.local),
 					layer.tints == null ? List.of() : new ArrayList<>(layer.tints),
 					System.identityHashCode(layer.special),
-					layer.argument));
+					layer.argument,
+					layer.foil));
 		}
 		return new OldKey(state.context, layers);
 	}

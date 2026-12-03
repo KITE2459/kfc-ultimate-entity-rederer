@@ -434,9 +434,11 @@ public final class DisplayInstanceManager {
 		int readyCount = 0;
 		int maxIndexCount = 0;
 		uploadData.clear();
+		RenderCompat.forgetGlint();
 		for (int i = 0; i < drawItemCount; i++) {
 			DrawItem item = drawItems.get(i);
 			if (item.mesh.instanceCount() == 0) continue;
+			RenderCompat.prepareGlint(item.info);
 			if (item.sorted) {
 				maxIndexCount = Math.max(maxIndexCount, item.mesh.indexCount());
 				sortedDraws.add(item.info, item.mesh, item.pipeline, item.oit);
@@ -572,6 +574,7 @@ public final class DisplayInstanceManager {
 				boundSampler = readySamplers[i];
 			}
 
+			RenderCompat.applyGlint(pass, item.info);
 			RenderCompat.drawMesh(pass, instanceSet, i, item.mesh);
 
 			// Counted in instances, not draw calls: several displays sharing one mesh collapse

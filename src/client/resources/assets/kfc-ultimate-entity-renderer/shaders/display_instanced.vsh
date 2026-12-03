@@ -68,6 +68,9 @@ layout(location = 3) out vec4 vertexColorBack;
 layout(location = 4) out vec4 lightMapColor;
 layout(location = 5) out vec4 overlayColor;
 layout(location = 6) out vec2 texCoord0;
+#ifdef GLINT
+layout(location = 7) out vec2 texCoordGlint;
+#endif
 
 void main() {
 #ifdef INSTANCE_UBO
@@ -115,4 +118,8 @@ void main() {
 #endif
 
     texCoord0 = UV0;
+#ifdef GLINT
+    // TextureMat carries the glint's scroll, rotation and scale for this frame.
+    texCoordGlint = (TextureMat * vec4(UV0, 0.0, 1.0)).xy;
+#endif
 }

@@ -27,8 +27,8 @@ import org.joml.Matrix4f;
  * transforms and tints.
  *
  * <p>Items with a renderer of their own (heads, shields, banners) are included: the renderer is one
- * shared object per item model and the per-stack data it draws from is compared by value. Enchant glint
- * is left out.
+ * shared object per item model and the per-stack data it draws from is compared by value. Of the enchant
+ * glints only 26.3's plain one is included.
  *
  * <p>An item is held for many frames without changing, so the caller hands back the key it got last
  * time: when the state still matches it, that same key is returned and nothing is built or hashed.
@@ -44,7 +44,7 @@ public final class HeldItemKeys {
 	public static DisplayMeshKey derive(ItemStackRenderState state, DisplayMeshKey previous) {
 		ItemStackRenderStateAccessor access = (ItemStackRenderStateAccessor) (Object) state;
 		//? if >=1.21.6 {
-		return derive(access, access.dro$layers(), state.isAnimated(), previous);
+		return derive(access, access.dro$layers(), ItemEntityKeys.animated(state), previous);
 		//?} else {
 		/*// ponytail: 1.21.4/1.21.5 have no animated flag; a model that changes (a compass in a hand) resolves to other
 		// layers, so it gets another key rather than freezing, at the cost of a build per change.
@@ -99,8 +99,12 @@ public final class HeldItemKeys {
 		List<LayerKey> keys = new ArrayList<>(count);
 		for (int i = 0; i < count; i++) {
 			LayerRenderStateAccessor layer = (LayerRenderStateAccessor) layers[i];
-			// Enchant glint scrolls its texture every frame, which a baked mesh would freeze.
-			if (layer.dro$foilType() != ItemStackRenderState.FoilType.NONE) return null;
+			// The glint that stays vanilla: see CapturingSubmitNodeCollector#submitItem.
+			//? if >=26.3 {
+			if (layer.dro$foilType() == ItemStackRenderState.FoilType.SPECIAL) return null;
+			//?} else {
+			/*if (layer.dro$foilType() != ItemStackRenderState.FoilType.NONE) return null;
+			*///?}
 
 			keys.add(new LayerKey(
 					layer.dro$quads(),
@@ -109,7 +113,8 @@ public final class HeldItemKeys {
 					new Matrix4f(localOf(layer)),
 					tintsOf(layer),
 					layer.dro$specialRenderer(),
-					layer.dro$specialArgument()));
+					layer.dro$specialArgument(),
+					layer.dro$foilType()));
 		}
 		return DisplayMeshKey.Held.of(access.dro$displayContext(), List.copyOf(keys));
 	}
@@ -136,9 +141,11 @@ public final class HeldItemKeys {
 		/** A special model's renderer, one shared object per item model, and the per-stack data it draws from. */
 		private final Object special;
 		private final Object argument;
+		private final Object foil;
 		private final int hash;
 
-		LayerKey(Object quads, ItemTransform transform, Matrix4f local, int[] tints, Object special, Object argument) {
+		LayerKey(Object quads, ItemTransform transform, Matrix4f local, int[] tints, Object special, Object argument, Object foil) {
+			this.foil = foil;
 			this.quads = quads;
 			this.transform = transform;
 			this.local = local;
@@ -151,12 +158,12 @@ public final class HeldItemKeys {
 			hash = hash * 31 + local.hashCode();
 			hash = hash * 31 + Arrays.hashCode(tints);
 			hash = hash * 31 + System.identityHashCode(special);
-			this.hash = hash * 31 + Objects.hashCode(argument);
+			this.hash = (hash * 31 + Objects.hashCode(argument)) * 31 + Objects.hashCode(foil);
 		}
 
-		/** Whether a key built from this live layer would equal this one. A layer with glint builds no key at all. */
+		/** Whether a key built from this live layer would equal this one. */
 		boolean matches(LayerRenderStateAccessor layer) {
-			if (layer.dro$foilType() != ItemStackRenderState.FoilType.NONE) return false;
+			if (layer.dro$foilType() != foil) return false;
 			if (layer.dro$quads() != quads
 					|| layer.dro$specialRenderer() != special
 					|| !Objects.equals(transformOf(layer), transform)
@@ -177,6 +184,7 @@ public final class HeldItemKeys {
 					&& key.local.equals(local)
 					&& Arrays.equals(key.tints, tints)
 					&& key.special == special
+					&& key.foil == foil
 					&& Objects.equals(key.argument, argument);
 		}
 

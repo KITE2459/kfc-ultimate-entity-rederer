@@ -105,6 +105,8 @@ public final class DisplayPipelines {
 				.withPrimitiveTopology(PrimitiveTopology.QUADS)
 				.withCull(key.cull());
 		defines(builder, key);
+		// As vanilla's item glint: only the colour pass adds it.
+		if (shaded && key.glint()) builder.withBindGroupLayout(BindGroupLayouts.GLINT_SAMPLER).withShaderDefine("GLINT");
 		return builder.build();
 	}
 	//?}
@@ -167,6 +169,9 @@ public final class DisplayPipelines {
 		// Blend, depth test, write masks and bias are whatever the vanilla layer's pipeline says.
 		builder = RenderCompat.applyRaster(builder, key.colorTarget(), key.depth());
 		defines(builder, key);
+		//? if >=26.3 {
+		if (key.glint()) builder.withBindGroupLayout(BindGroupLayouts.GLINT_SAMPLER).withShaderDefine("GLINT");
+		//?}
 		//? if <26.1 {
 		/*// Before 26.1 the entity shader reads the lightmap with texelFetch(UV2 / 16), not sample_lightmap.
 		builder.withShaderDefine("OLD_LIGHTMAP");

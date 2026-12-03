@@ -70,7 +70,8 @@ public abstract class ItemDisplayInstancingMixin {
 		DisplayMeshKey key = null;
 		// A model that animates or reads world state (a compass) cannot be baked: it would freeze.
 		//? if >=1.21.6 {
-		if (item != null && !state.item.isEmpty() && !state.item.isAnimated()) {
+		if (item != null && !state.item.isEmpty()
+				&& !kite.ultimateentityrenderer.client.instancing.ItemEntityKeys.animated(state.item)) {
 		//?} else {
 		/*// ponytail: 1.21.5 has no animated flag on the render state, so the items whose models read the world
 		// are listed; a resource pack that gives another item a time or compass model would freeze.

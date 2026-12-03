@@ -13,6 +13,9 @@ public interface RenderSetupAccessor {
 	@Accessor("textures")
 	Map<String, Object> dro$textures();
 
+	@Accessor("textureTransform")
+	net.minecraft.client.renderer.rendertype.TextureTransform dro$textureTransform();
+
 	@Accessor("useLightmap")
 	boolean dro$useLightmap();
 

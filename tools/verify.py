@@ -3,7 +3,7 @@ import os,re,sys,zipfile,glob
 
 # On the compile classpath but not inside loom-cache, so imports from these are taken on trust.
 TRUSTED=('java.','javax.','org.lwjgl.','org.joml.','com.google.gson.','org.slf4j.',
-         'org.spongepowered.','org.jspecify.','net.fabricmc.','it.unimi.dsi.','com.mojang.','com.terraformersmc.','net.caffeinemc.',
+         'org.spongepowered.','com.llamalad7.mixinextras.','org.jspecify.','net.fabricmc.','it.unimi.dsi.','com.mojang.','com.terraformersmc.','net.caffeinemc.',
          'net.irisshaders.','org.objectweb.asm.','kite.ultimateentityrenderer.')
 JAVA_LANG={'String','Integer','Long','Float','Double','Boolean','Byte','Short','Character','Math',
  'Object','System','Thread','Class','Exception','RuntimeException','Throwable','StringBuilder',

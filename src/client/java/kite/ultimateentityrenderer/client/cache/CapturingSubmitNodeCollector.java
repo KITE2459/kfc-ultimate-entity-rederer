@@ -209,7 +209,7 @@ public final class CapturingSubmitNodeCollector implements SubmitNodeCollector {
 	/**
 	 * The item twin of the block-mesh overload above, with the same switch. Each mesh quad names its own
 	 * item render type, is tinted by its tint index and lit like a block quad's. Enchant glint is
-	 * refused: it scrolls a texture every frame, which a baked mesh would freeze.
+	 * refused: a mesh quad names no glint render type.
 	 */
 	@Override
 	public void submitItem(
@@ -227,7 +227,13 @@ public final class CapturingSubmitNodeCollector implements SubmitNodeCollector {
 			return;
 		}
 
-		// The vanilla quads first, exactly as the plain overload does them (glint and outline refused there).
+		// A mesh quad names no glint render type.
+		if (hasMesh && foilType != ItemStackRenderState.FoilType.NONE) {
+			refuse("foil on a fabric mesh");
+			return;
+		}
+
+		// The vanilla quads first, exactly as the plain overload does them (outline refused there).
 		submitItem(poseStack, displayContext, lightCoords, overlayCoords, outlineColor, tintLayers, quads, foilType);
 		if (!hasMesh || unsupported()) return;
 
@@ -305,8 +311,14 @@ public final class CapturingSubmitNodeCollector implements SubmitNodeCollector {
 		/*java.util.List<BakedQuad> quads = itemQuads;
 		*///?}
 		tracedOther++;
-		// Glint scrolls its UVs every frame; a baked mesh would freeze it.
-		if (foilType != ItemStackRenderState.FoilType.NONE) {
+		// 26.3 draws the plain glint inside the item's own shader, scrolled by a uniform. Before that it is a
+		// pass of its own, and the special form needs a second set of UVs: both stay vanilla.
+		//? if >=26.3 {
+		boolean glint = foilType == ItemStackRenderState.FoilType.STANDARD;
+		//?} else {
+		/*boolean glint = false;
+		*///?}
+		if (!glint && foilType != ItemStackRenderState.FoilType.NONE) {
 			refuse("foil");
 			return;
 		}
@@ -327,7 +339,11 @@ public final class CapturingSubmitNodeCollector implements SubmitNodeCollector {
 				if (layer >= 0 && layer < tintLayers.length) color = tintLayers[layer];
 			}
 			quadInstance.setColor(color);
-			buffers.getBuffer(material.itemRenderType()).putBakedQuad(pose, quad, quadInstance);
+			RenderType type = material.itemRenderType();
+			//? if >=26.3 {
+			if (glint) type = material.itemGlintRenderType();
+			//?}
+			buffers.getBuffer(type).putBakedQuad(pose, quad, quadInstance);
 		}
 	}
 

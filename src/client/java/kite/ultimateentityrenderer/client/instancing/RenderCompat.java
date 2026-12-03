@@ -286,8 +286,52 @@ public final class RenderCompat {
 		*///?}
 	}
 
+	//? if >=26.3 {
+	// One DynamicTransforms slice per kind of glint this frame: the same view matrix, its scrolling texture matrix.
+	private static final java.util.Map<Object, Object> GLINT_TRANSFORMS = new java.util.IdentityHashMap<>();
+	private static Object plainTransforms;
+	private static Object boundTransforms;
+	//?}
+
+	static void forgetGlint() {
+		//? if >=26.3 {
+		GLINT_TRANSFORMS.clear();
+		//?}
+	}
+
+	/** Before the draw: writes the transform this layer's glint scrolls by, once per kind and frame. */
+	static void prepareGlint(RenderLayerInfo info) {
+		//? if >=26.3 {
+		RenderLayerInfo.Glint glint = info.glint();
+		if (glint != null) {
+			GLINT_TRANSFORMS.computeIfAbsent(glint.transform(), k -> RenderSystem.getDynamicUniforms()
+					.writeTransform(RenderSystem.getModelViewMatrixCopy(), glint.matrix().get()));
+		}
+		//?}
+	}
+
+	/** Before each draw: binds the layer's glint, and puts the plain transform back after one. */
+	static void applyGlint(RenderPass pass, RenderLayerInfo info) {
+		//? if >=26.3 {
+		RenderLayerInfo.Glint glint = info.glint();
+		Object wanted = glint == null ? plainTransforms : GLINT_TRANSFORMS.get(glint.transform());
+		if (wanted != boundTransforms) {
+			pass.setUniform("DynamicTransforms", (GpuBufferSlice) wanted);
+			boundTransforms = wanted;
+		}
+		if (glint != null) {
+			var texture = glint.texture().get();
+			bindTexture(pass, "GlintSampler", viewOf(texture), texture.getSampler());
+		}
+		//?}
+	}
+
 	/** Everything a pass needs once, before the first draw: transforms, samplers, quad indices. */
 	public static void beginDraw(RenderPass pass, Object transforms, GpuTextureView overlay, GpuTextureView lightmap, GpuSampler clamp, int maxIndexCount) {
+		//? if >=26.3 {
+		plainTransforms = transforms;
+		boundTransforms = transforms;
+		//?}
 		//? if >=1.21.6 {
 		//? if >=26.2 {
 		pass.setUniform("DynamicTransforms", (GpuBufferSlice) transforms);

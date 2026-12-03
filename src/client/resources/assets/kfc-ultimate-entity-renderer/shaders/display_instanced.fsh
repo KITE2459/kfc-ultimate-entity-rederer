@@ -11,11 +11,19 @@
 //   PER_FACE_LIGHTING        two vertex colours, front and back; pick by gl_FrontFacing
 //   EMISSIVE                 skip the lightmap
 //   NO_OVERLAY               skip the hurt/white overlay
+//   GLINT                    add the enchant glint, as vanilla's item and entity shaders do
 
+#ifdef GLINT
+#include <minecraft:globals.glsl>
+#endif
 #include <minecraft:fog.glsl>
 #include <minecraft:oit.glsl>
 
 uniform sampler2D Sampler0;
+#ifdef GLINT
+uniform sampler2D GlintSampler;
+layout(location = 7) in vec2 texCoordGlint;
+#endif
 
 layout(location = 0) in float sphericalVertexDistance;
 layout(location = 1) in float cylindricalVertexDistance;
@@ -58,6 +66,10 @@ void main() {
     }
 #endif
 
+#ifdef GLINT
+    color.a = max(color.a, GlintAlpha);
+#endif
+
 #ifdef OIT_ALPHA_ONLY
     executeAlphaOnlyPhase(gl_FragCoord.z, color.a);
 #else
@@ -66,6 +78,10 @@ void main() {
 #endif
 #ifndef EMISSIVE
     color *= lightMapColor;
+#endif
+#ifdef GLINT
+    vec4 glintColor = GlintAlpha * texture(GlintSampler, texCoordGlint);
+    color.rgb += glintColor.rgb * glintColor.rgb;
 #endif
 
 #ifdef OIT_ACCUMULATE

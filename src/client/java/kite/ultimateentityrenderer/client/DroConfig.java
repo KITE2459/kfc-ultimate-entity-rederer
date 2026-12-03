@@ -102,7 +102,7 @@ public final class DroConfig {
 		/**
 		 * Entity models - players, mobs, armour, boats, anything drawn from a tree of model parts. Each
 		 * part is captured once and drawn as an instance with its own matrix. Layers it cannot reproduce
-		 * (glowing outline, emissive, glint, dissolve) always go to vanilla, as does a model with any
+		 * (glowing outline, dissolve, glint except 26.3's untrimmed armour) always go to vanilla, as does a model with any
 		 * part that will not capture.
 		 */
 		public boolean entityModels = true;
