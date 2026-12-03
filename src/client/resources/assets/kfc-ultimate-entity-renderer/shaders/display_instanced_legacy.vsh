@@ -138,10 +138,16 @@ void main() {
 
     ivec2 uv2 = max(LightOverlay.xy, CapturedUV2);
     lightMapColor = uer_sample_lightmap(Sampler2, uv2);
+#ifdef SCROLL
+    overlayColor = vec4(1.0); // the slot holds the scroll offset; these layers have no overlay
+#else
     overlayColor = texelFetch(Sampler1, LightOverlay.zw, 0);
+#endif
 
 #ifdef GLINT_PASS
     texCoord0 = (TextureMat * vec4(UV0, 0.0, 1.0)).xy;
+#elif defined(SCROLL)
+    texCoord0 = UV0 + vec2(LightOverlay.zw & 0xFFFF) / 65536.0;
 #else
     texCoord0 = UV0;
 #endif

@@ -207,6 +207,15 @@ public final class RenderCompat {
 		*///?}
 	}
 
+	/** The same depth test, writing nothing. */
+	static DepthStencilState noDepthWrite(DepthStencilState depth) {
+		//? if >=26.1 {
+		return new DepthStencilState(depth.depthTest(), false);
+		//?} else {
+		/*return new DepthStencilState(depth.function(), false, depth.biasScale(), depth.biasConstant());
+		*///?}
+	}
+
 	//? if >=1.21.5 {
 	/** Gives a pipeline under construction the raster state read from a vanilla layer's pipeline. */
 	public static RenderPipeline.Builder applyRaster(RenderPipeline.Builder builder, ColorTargetState color, DepthStencilState depth) {
@@ -345,7 +354,7 @@ public final class RenderCompat {
 		//?}
 	}
 
-	// An item's own glint pass: its render type, and the texture matrix it scrolls by right now. 26.3 has no
+	// An item's own glint pass, and the texture matrix a layer (glint, energy swirl) scrolls by right now. 26.3 has no
 	// such pass (the item's shader draws the glint), so there is none to capture.
 	//? if >=26.3 {
 	public static net.minecraft.client.renderer.rendertype.RenderType glintPass() {
@@ -354,6 +363,11 @@ public final class RenderCompat {
 
 	public static net.minecraft.client.renderer.rendertype.RenderType armorGlintPass() {
 		return null;
+	}
+
+	static org.joml.Matrix4f textureMatrix(net.minecraft.client.renderer.rendertype.RenderType layer) {
+		return ((kite.ultimateentityrenderer.client.mixin.RenderSetupAccessor) (Object)
+				((kite.ultimateentityrenderer.client.mixin.RenderTypeAccessor) (Object) layer).dro$setup()).dro$textureTransform().createMatrix();
 	}
 	//?}
 	//? if >=26.2 && <26.3 {
@@ -365,7 +379,7 @@ public final class RenderCompat {
 		return net.minecraft.client.renderer.rendertype.RenderTypes.armorEntityGlint();
 	}
 
-	static org.joml.Matrix4f glintMatrix(net.minecraft.client.renderer.rendertype.RenderType layer) {
+	static org.joml.Matrix4f textureMatrix(net.minecraft.client.renderer.rendertype.RenderType layer) {
 		return ((kite.ultimateentityrenderer.client.mixin.RenderSetupAccessor) (Object)
 				((kite.ultimateentityrenderer.client.mixin.RenderTypeAccessor) (Object) layer).dro$setup()).dro$textureTransform().createMatrix();
 	}
@@ -379,7 +393,7 @@ public final class RenderCompat {
 		return net.minecraft.client.renderer.rendertype.RenderTypes.armorEntityGlint();
 	}
 
-	static org.joml.Matrix4f glintMatrix(net.minecraft.client.renderer.rendertype.RenderType layer) {
+	static org.joml.Matrix4f textureMatrix(net.minecraft.client.renderer.rendertype.RenderType layer) {
 		return ((kite.ultimateentityrenderer.client.mixin.RenderSetupAccessor) (Object)
 				((kite.ultimateentityrenderer.client.mixin.RenderTypeAccessor) (Object) layer).dro$setup()).dro$textureTransform().getMatrix();
 	}
@@ -394,7 +408,7 @@ public final class RenderCompat {
 	}
 
 	// No transform object to ask: the layer's own setup writes the matrix, and is undone at once.
-	static org.joml.Matrix4f glintMatrix(net.minecraft.client.renderer.RenderType layer) {
+	static org.joml.Matrix4f textureMatrix(net.minecraft.client.renderer.RenderType layer) {
 		layer.setupRenderState();
 		org.joml.Matrix4f matrix = new org.joml.Matrix4f(RenderSystem.getTextureMatrix());
 		layer.clearRenderState();

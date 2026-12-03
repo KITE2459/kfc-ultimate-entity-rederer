@@ -157,7 +157,11 @@ public final class DisplayMesh {
 			boolean translucent = info.get().blends() && info.get().hasTexture() && !info.get().isTextLayer()
 					&& !DroConfig.get().instancing.translucentTextures
 					&& !glintPass
-					&& (faded || AnimatedSpriteScan.translucent(info.get(), captured.floatData(index), vertexCount));
+					// The energy swirl (the emissive scrolling layer) adds its colour without writing depth: order does not
+					// matter, and the Improved Transparency pipelines cannot add.
+					&& !(info.get().scroll() && info.get().emissive())
+					// A scrolling layer samples elsewhere than its captured UVs, so the breeze wind always goes sorted.
+					&& (faded || info.get().scroll() || AnimatedSpriteScan.translucent(info.get(), captured.floatData(index), vertexCount));
 			anySorted |= translucent;
 			anyGlintPass |= glintPass;
 			// A sorted layer is drawn after the glint, which would then find no depth to match.

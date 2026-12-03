@@ -4,6 +4,7 @@ package kite.ultimateentityrenderer.client.instancing;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import kite.ultimateentityrenderer.client.DroConfig;
@@ -55,6 +56,12 @@ public final class EntityModelInstancing {
 	private static final Map<Model<?>, Map<RenderType, Map<Object, Plan>>> PLANS = new IdentityHashMap<>();
 	private static final Map<Model<?>, Map<RenderType, Map<Object, Plan>>> FADED_PLANS = new IdentityHashMap<>();
 	private static final Object NO_MAPPING = new Object();
+
+	/** A scrolling layer is a new render type at every submit; its meshes are keyed on the first one seen. */
+	private static final Map<ScrollingLayer, RenderType> SCROLLING = new HashMap<>();
+
+	private record ScrollingLayer(Object pipeline, Object texture) {
+	}
 
 	/** Records an instance for each part the walk draws. One reused object, so a model costs no allocation. */
 	private static final class InstanceSink implements ModelTree.Sink {
@@ -112,6 +119,7 @@ public final class EntityModelInstancing {
 	public static void clear() {
 		PLANS.clear();
 		FADED_PLANS.clear();
+		SCROLLING.clear();
 	}
 
 	/**
@@ -165,6 +173,15 @@ public final class EntityModelInstancing {
 			return false;
 		}
 		try {
+			if (RenderLayerInfo.scrolls(renderType)) {
+				org.joml.Matrix4f scroll = RenderCompat.textureMatrix(renderType);
+				// Only a shift can be carried per instance.
+				if (scroll.m00() != 1.0F || scroll.m11() != 1.0F || scroll.m01() != 0.0F || scroll.m10() != 0.0F) return false;
+				overlayCoords = packOffset(scroll.m30()) | packOffset(scroll.m31()) << 16;
+				RenderType seen = renderType;
+				renderType = SCROLLING.computeIfAbsent(
+						new ScrollingLayer(RenderLayerInfo.pipelineOf(seen), RenderLayerInfo.textureOf(seen)), k -> seen);
+			}
 			// A model faded by its tint (a see-through teammate, a ghost) is drawn sorted.
 			Plan plan = plan(model, renderType, uvMapping, manager, (tintedColor >>> 24) != 0xFF);
 			if (plan == null || plan == REFUSED) return false;
@@ -195,6 +212,11 @@ public final class EntityModelInstancing {
 		if (armorGlint && !glint) glintBaseInstanced = true;
 		DroStats.entityModelInstanced();
 		return true;
+	}
+
+	/** A texture offset's fraction in sixteen bits, as {@code display_instanced.vsh} reads it back under SCROLL. */
+	private static int packOffset(float offset) {
+		return (int) ((offset - (float) Math.floor(offset)) * 65536.0F) & 0xFFFF;
 	}
 
 	/**

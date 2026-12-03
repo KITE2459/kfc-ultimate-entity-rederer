@@ -114,10 +114,18 @@ void main() {
 #ifndef OIT_ALPHA_ONLY
     ivec2 uv2 = max(LightOverlay.xy, CapturedUV2);
     lightMapColor = sample_lightmap(Sampler2, uv2);
+#ifdef SCROLL
+    overlayColor = vec4(1.0); // the slot holds the scroll offset; these layers have no overlay
+#else
     overlayColor = texelFetch(Sampler1, LightOverlay.zw, 0);
 #endif
+#endif
 
+#ifdef SCROLL
+    texCoord0 = UV0 + vec2(LightOverlay.zw & 0xFFFF) / 65536.0;
+#else
     texCoord0 = UV0;
+#endif
 #ifdef GLINT
     // TextureMat carries the glint's scroll, rotation and scale for this frame.
     texCoordGlint = (TextureMat * vec4(UV0, 0.0, 1.0)).xy;

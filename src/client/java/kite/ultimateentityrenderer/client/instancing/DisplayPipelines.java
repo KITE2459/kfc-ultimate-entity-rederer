@@ -201,6 +201,7 @@ public final class DisplayPipelines {
 		if (key.emissive()) builder.withShaderDefine("EMISSIVE");
 		if (key.noOverlay()) builder.withShaderDefine("NO_OVERLAY");
 		if (key.perFaceLighting()) builder.withShaderDefine("PER_FACE_LIGHTING");
+		if (key.scroll()) builder.withShaderDefine("SCROLL");
 	}
 	//?}
 

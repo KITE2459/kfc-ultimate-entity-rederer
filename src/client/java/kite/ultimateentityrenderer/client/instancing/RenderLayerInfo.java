@@ -90,7 +90,9 @@ public record RenderLayerInfo(
 		boolean perFaceLighting,
 		java.util.function.Supplier<GpuSampler> samplerOverride,
 		// Enchant glint drawn by the layer's own shader (26.3); null for every other layer.
-		Glint glint) {
+		Glint glint,
+		// The texture scrolls (energy swirl, breeze wind): each instance carries the offset where its overlay would go.
+		boolean scroll) {
 
 	/** What a glint layer adds: its scrolling texture matrix, rebuilt every frame, and the glint texture. */
 	public record Glint(
@@ -145,12 +147,17 @@ public record RenderLayerInfo(
 		if (color == null) color = ColorTargetState.DEFAULT;
 		DepthStencilState depth = RenderCompat.depthState(pipeline);
 
+		// The energy swirl adds its colour, and vanilla sorts its quads farthest first so that every one lands. An
+		// instanced mesh keeps its quad order, so a front face writing depth would hide the faces behind it.
+		boolean scroll = scrolls(layer);
+		if (scroll && depth != null && hasFlag(pipeline, "EMISSIVE")) depth = RenderCompat.noDepthWrite(depth);
+
 		Glint glint = null;
 		//? if >=1.21.9 && <26.3 {
 		/*if (shaderPath(pipeline, true).equals("core/glint")) {
 			// Only an item's or armour's own second pass. Others lie over geometry that stays vanilla.
 			if (layer != RenderCompat.glintPass() && layer != RenderCompat.armorGlintPass()) return Optional.empty();
-			glint = new Glint(layer, () -> RenderCompat.glintMatrix(layer), null);
+			glint = new Glint(layer, () -> RenderCompat.textureMatrix(layer), null);
 			// loaded now: with everything glinting instanced vanilla never loads it, and the draw is too late to upload
 			if (texture != null) net.minecraft.client.Minecraft.getInstance().getTextureManager().getTexture(texture);
 		}
@@ -182,7 +189,8 @@ public record RenderLayerInfo(
 				hasFlag(pipeline, "NO_OVERLAY") || shaderPath(pipeline, true).equals(ITEM_ENTITY_SHADER),
 				hasFlag(pipeline, "PER_FACE_LIGHTING"),
 				samplerOverrideOf(layer),
-				glint);
+				glint,
+				scroll);
 
 		logOnce(info, pipeline);
 		return Optional.of(info);
@@ -349,6 +357,16 @@ public record RenderLayerInfo(
 			"core/rendertype_entity_no_outline",
 			"core/rendertype_armor_cutout_no_cull"};
 
+	/** A scrolling texture on a layer that leaves the overlay slot free to carry the offset. */
+	static boolean scrolls(RenderType layer) {
+		try {
+			RenderPipeline pipeline = pipelineOf(layer);
+			return hasFlag(pipeline, "APPLY_TEXTURE_MATRIX") && hasFlag(pipeline, "NO_OVERLAY");
+		} catch (Throwable ignored) {
+			return false;
+		}
+	}
+
 	/** A glint that is a pass of its own over the geometry (before 26.3), not part of the layer's shader. */
 	public boolean separateGlint() {
 		return glint != null && glint.texture() == null;
@@ -356,9 +374,9 @@ public record RenderLayerInfo(
 
 	/**
 	 * Whether this layer is vanilla's entity shader using only switches the instanced shader reproduces:
-	 * per-face lighting, no cardinal lighting, emissive (no lightmap), no overlay, cutout, armour's glint (26.3). Anything else
-	 * the entity shader can be switched to - a texture matrix
-	 * (energy swirl, breeze wind), dissolve - is not reproduced, and instancing one of those would draw
+	 * per-face lighting, no cardinal lighting, emissive (no lightmap), no overlay, cutout, armour's glint (26.3), a
+	 * scrolled texture without overlay (energy swirl, breeze wind). Anything else
+	 * the entity shader can be switched to - dissolve - is not reproduced, and instancing one of those would draw
 	 * it wrong, so they are refused.
 	 *
 	 * <p>Blending is allowed. A player model is made with {@code entityTranslucent} for the sake of the
@@ -375,7 +393,8 @@ public record RenderLayerInfo(
 			}
 			for (String flag : pipeline.getShaderDefines().flags()) {
 				if (!flag.equals("PER_FACE_LIGHTING") && !flag.equals("NO_CARDINAL_LIGHTING")
-						&& !flag.equals("EMISSIVE") && !flag.equals("NO_OVERLAY") && !flag.equals("GLINT")) {
+						&& !flag.equals("EMISSIVE") && !flag.equals("NO_OVERLAY") && !flag.equals("GLINT")
+						&& !(flag.equals("APPLY_TEXTURE_MATRIX") && scrolls(layer))) {
 					return false;
 				}
 			}
@@ -458,7 +477,7 @@ public record RenderLayerInfo(
 	public PipelineKey pipelineKey() {
 		return new PipelineKey(
 				alphaCutout, alphaCutoutAfterTint, intensityTexture, hasTexture(), cull, cardinalLighting, colorTarget, depth,
-				emissive, noOverlay, perFaceLighting, glint != null);
+				emissive, noOverlay, perFaceLighting, glint != null, scroll);
 	}
 
 	public record PipelineKey(
@@ -473,7 +492,8 @@ public record RenderLayerInfo(
 			boolean emissive,
 			boolean noOverlay,
 			boolean perFaceLighting,
-			boolean glint) {
+			boolean glint,
+			boolean scroll) {
 	}
 
 	/**
