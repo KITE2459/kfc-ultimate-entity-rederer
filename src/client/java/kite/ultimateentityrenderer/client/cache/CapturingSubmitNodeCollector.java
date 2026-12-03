@@ -311,13 +311,9 @@ public final class CapturingSubmitNodeCollector implements SubmitNodeCollector {
 		/*java.util.List<BakedQuad> quads = itemQuads;
 		*///?}
 		tracedOther++;
-		// 26.3 draws the plain glint inside the item's own shader, scrolled by a uniform. Before that it is a
-		// pass of its own, and the special form needs a second set of UVs: both stay vanilla.
-		//? if >=26.3 {
+		// 26.3 draws the plain glint inside the item's own shader; before that it is a second pass over the same
+		// quads. The special form needs a second set of UVs and stays vanilla.
 		boolean glint = foilType == ItemStackRenderState.FoilType.STANDARD;
-		//?} else {
-		/*boolean glint = false;
-		*///?}
 		if (!glint && foilType != ItemStackRenderState.FoilType.NONE) {
 			refuse("foil");
 			return;
@@ -344,6 +340,9 @@ public final class CapturingSubmitNodeCollector implements SubmitNodeCollector {
 			if (glint) type = material.itemGlintRenderType();
 			//?}
 			buffers.getBuffer(type).putBakedQuad(pose, quad, quadInstance);
+			// Null where the item's own shader draws the glint (26.3).
+			RenderType pass = glint ? kite.ultimateentityrenderer.client.instancing.RenderCompat.glintPass() : null;
+			if (pass != null) buffers.getBuffer(pass).putBakedQuad(pose, quad, quadInstance);
 		}
 	}
 
@@ -670,8 +669,9 @@ public final class CapturingSubmitNodeCollector extends CollectorBase implements
 			int outlineColor, int[] tintLayers, List<BakedQuad> quads, RenderType renderType,
 			ItemStackRenderState.FoilType foilType) {
 		tracedOther++;
-		// Glint scrolls its UVs every frame; a baked mesh would freeze it.
-		if (foilType != ItemStackRenderState.FoilType.NONE) {
+		// The plain glint is a second pass over the same quads, captured as a layer of its own.
+		boolean glint = foilType == ItemStackRenderState.FoilType.STANDARD;
+		if (!glint && foilType != ItemStackRenderState.FoilType.NONE) {
 			refuse("foil");
 			return;
 		}
@@ -692,6 +692,11 @@ public final class CapturingSubmitNodeCollector extends CollectorBase implements
 			buffer.putBulkData(pose, quad,
 					(color >> 16 & 255) / 255.0F, (color >> 8 & 255) / 255.0F, (color & 255) / 255.0F, (color >>> 24) / 255.0F,
 					lightCoords, overlayCoords);
+		}
+		if (!glint) return;
+		VertexConsumer foil = buffers.getBuffer(kite.ultimateentityrenderer.client.instancing.RenderCompat.glintPass());
+		for (BakedQuad quad : quads) {
+			foil.putBulkData(pose, quad, 1.0F, 1.0F, 1.0F, 1.0F, lightCoords, overlayCoords);
 		}
 	}
 

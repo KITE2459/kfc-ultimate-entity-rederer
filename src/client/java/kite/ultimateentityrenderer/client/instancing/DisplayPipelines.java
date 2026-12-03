@@ -171,7 +171,16 @@ public final class DisplayPipelines {
 		defines(builder, key);
 		//? if >=26.3 {
 		if (key.glint()) builder.withBindGroupLayout(BindGroupLayouts.GLINT_SAMPLER).withShaderDefine("GLINT");
-		//?}
+		//?} else if >=26.2 {
+		/*// The base snippet already binds Globals here.
+		if (key.glint()) builder.withShaderDefine("GLINT_PASS");
+		*///?} else if >=1.21.9 {
+		/*if (key.glint()) builder.withUniform("Globals", UniformType.UNIFORM_BUFFER).withShaderDefine("GLINT_PASS");
+		*///?}
+		//? if >=1.21.9 && <1.21.11 {
+		/*// Globals had no camera position before 1.21.11.
+		if (key.glint()) builder.withShaderDefine("OLD_GLOBALS");
+		*///?}
 		//? if <26.1 {
 		/*// Before 26.1 the entity shader reads the lightmap with texelFetch(UV2 / 16), not sample_lightmap.
 		builder.withShaderDefine("OLD_LIGHTMAP");

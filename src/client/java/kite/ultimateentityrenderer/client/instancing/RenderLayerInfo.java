@@ -146,6 +146,13 @@ public record RenderLayerInfo(
 		DepthStencilState depth = RenderCompat.depthState(pipeline);
 
 		Glint glint = null;
+		//? if >=1.21.9 && <26.3 {
+		/*if (shaderPath(pipeline, true).equals("core/glint")) {
+			// Only an item's own second pass. Other glint passes lie over geometry that stays vanilla.
+			if (layer != RenderCompat.glintPass()) return Optional.empty();
+			glint = new Glint(layer, () -> RenderCompat.glintMatrix(layer), null);
+		}
+		*///?}
 		//? if >=26.3 {
 		// A pass over geometry drawn before it (a patterned shield's glint): it needs that exact depth, which
 		// nothing orders for us. The item it belongs to stays vanilla as a whole.

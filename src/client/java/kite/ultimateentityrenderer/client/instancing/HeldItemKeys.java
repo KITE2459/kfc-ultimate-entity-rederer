@@ -100,7 +100,7 @@ public final class HeldItemKeys {
 		for (int i = 0; i < count; i++) {
 			LayerRenderStateAccessor layer = (LayerRenderStateAccessor) layers[i];
 			// The glint that stays vanilla: see CapturingSubmitNodeCollector#submitItem.
-			//? if >=26.3 {
+			//? if >=1.21.9 {
 			if (layer.dro$foilType() == ItemStackRenderState.FoilType.SPECIAL) return null;
 			//?} else {
 			/*if (layer.dro$foilType() != ItemStackRenderState.FoilType.NONE) return null;

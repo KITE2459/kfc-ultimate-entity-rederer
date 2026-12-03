@@ -14,7 +14,15 @@ layout(std140) uniform Projection {
 
 layout(std140) uniform DynamicTransforms {
     mat4 ModelViewMat;
+#ifdef GLINT_PASS
+    vec4 ColorModulator;
+    vec3 ModelOffset;
+    mat4 TextureMat;
+#endif
 };
+
+// A glint pass is another program with the same transform, and draws only where its depth is equal.
+invariant gl_Position;
 
 #if defined(CARDINAL_LIGHTING) || defined(PER_FACE_LIGHTING)
 layout(std140) uniform Lighting {
@@ -132,5 +140,9 @@ void main() {
     lightMapColor = uer_sample_lightmap(Sampler2, uv2);
     overlayColor = texelFetch(Sampler1, LightOverlay.zw, 0);
 
+#ifdef GLINT_PASS
+    texCoord0 = (TextureMat * vec4(UV0, 0.0, 1.0)).xy;
+#else
     texCoord0 = UV0;
+#endif
 }

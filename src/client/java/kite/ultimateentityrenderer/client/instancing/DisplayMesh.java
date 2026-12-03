@@ -113,6 +113,8 @@ public final class DisplayMesh {
 		List<Layer> layers = new ArrayList<>(captured.layerCount());
 		java.util.Set<TextureAtlasSprite> sprites = new java.util.LinkedHashSet<>(0);
 		boolean supported = captured.layerCount() > 0;
+		boolean anySorted = false;
+		boolean anyGlintPass = false;
 		//? if >=1.21.9 {
 		if (!supported) failure = "captured nothing (" + kite.ultimateentityrenderer.client.cache.CapturingSubmitNodeCollector.trace() + ")";
 		//?} else {
@@ -150,9 +152,20 @@ public final class DisplayMesh {
 			}
 
 			// Half-transparent pixels need vanilla's sorting. Text keeps its own blended path.
+			// Before 26.3 a glint is a pass of its own, which only lands where its depth matches.
+			boolean glintPass = info.get().glint() != null && info.get().glint().texture() == null;
 			boolean translucent = info.get().blends() && info.get().hasTexture() && !info.get().isTextLayer()
 					&& !DroConfig.get().instancing.translucentTextures
+					&& !glintPass
 					&& (faded || AnimatedSpriteScan.translucent(info.get(), captured.floatData(index), vertexCount));
+			anySorted |= translucent;
+			anyGlintPass |= glintPass;
+			// A sorted layer is drawn after the glint, which would then find no depth to match.
+			if (anySorted && anyGlintPass) {
+				failure = "glint over a half-transparent layer";
+				supported = false;
+				break;
+			}
 			// An animated sprite keeps a fixed place in the atlas - the animation swaps the pixels
 			// there - so the baked UVs stay right and only the sprite's own ticking has to be kept
 			// alive. Collect them and instance the mesh anyway.

@@ -21,11 +21,11 @@ public final class ItemEntityKeys {
 	//? if >=1.21.6 {
 	/**
 	 * Whether this state's model changes by itself, so a baked mesh would freeze it. Vanilla also calls every
-	 * glinting item animated; on 26.3 the instanced shader scrolls that glint, so there it does not count.
+	 * glinting item animated; from 1.21.9 the instanced draw scrolls that glint, so there it does not count.
 	 */
 	public static boolean animated(ItemStackRenderState item) {
 		if (!item.isAnimated()) return false;
-		//? if >=26.3 {
+		//? if >=1.21.9 {
 		var access = (kite.ultimateentityrenderer.client.mixin.ItemStackRenderStateAccessor) (Object) item;
 		Object[] layers = access.dro$layers();
 		for (int i = 0; i < access.dro$activeLayerCount(); i++) {

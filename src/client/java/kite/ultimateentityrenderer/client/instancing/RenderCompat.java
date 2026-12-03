@@ -286,7 +286,7 @@ public final class RenderCompat {
 		*///?}
 	}
 
-	//? if >=26.3 {
+	//? if >=1.21.9 {
 	// One DynamicTransforms slice per kind of glint this frame: the same view matrix, its scrolling texture matrix.
 	private static final java.util.Map<Object, Object> GLINT_TRANSFORMS = new java.util.IdentityHashMap<>();
 	private static Object plainTransforms;
@@ -294,41 +294,101 @@ public final class RenderCompat {
 	//?}
 
 	static void forgetGlint() {
-		//? if >=26.3 {
+		//? if >=1.21.9 {
 		GLINT_TRANSFORMS.clear();
 		//?}
 	}
 
 	/** Before the draw: writes the transform this layer's glint scrolls by, once per kind and frame. */
 	static void prepareGlint(RenderLayerInfo info) {
-		//? if >=26.3 {
+		//? if >=1.21.9 {
 		RenderLayerInfo.Glint glint = info.glint();
 		if (glint != null) {
-			GLINT_TRANSFORMS.computeIfAbsent(glint.transform(), k -> RenderSystem.getDynamicUniforms()
-					.writeTransform(RenderSystem.getModelViewMatrixCopy(), glint.matrix().get()));
+			GLINT_TRANSFORMS.computeIfAbsent(glint.transform(), k -> writeGlintTransform(glint.matrix().get()));
 		}
 		//?}
 	}
 
+	//? if >=1.21.9 {
+	private static Object writeGlintTransform(org.joml.Matrix4f scroll) {
+		//? if >=26.2 {
+		return RenderSystem.getDynamicUniforms().writeTransform(RenderSystem.getModelViewMatrixCopy(), scroll);
+		//?} else if >=1.21.11 {
+		/*return RenderSystem.getDynamicUniforms().writeTransform(
+				new Matrix4f(RenderSystem.getModelViewMatrix()), new Vector4f(1, 1, 1, 1), new Vector3f(), scroll);
+		*///?} else {
+		/*return RenderSystem.getDynamicUniforms().writeTransform(
+				new Matrix4f(RenderSystem.getModelViewMatrix()), new Vector4f(1, 1, 1, 1), new Vector3f(), scroll, 1.0F);
+		*///?}
+	}
+	//?}
+
 	/** Before each draw: binds the layer's glint, and puts the plain transform back after one. */
 	static void applyGlint(RenderPass pass, RenderLayerInfo info) {
-		//? if >=26.3 {
+		//? if >=1.21.9 {
 		RenderLayerInfo.Glint glint = info.glint();
 		Object wanted = glint == null ? plainTransforms : GLINT_TRANSFORMS.get(glint.transform());
 		if (wanted != boundTransforms) {
+			//? if >=26.2 {
 			pass.setUniform("DynamicTransforms", (GpuBufferSlice) wanted);
+			//?} else {
+			/*pass.setUniform("DynamicTransforms", (com.mojang.blaze3d.buffers.GpuBufferSlice) wanted);
+			*///?}
 			boundTransforms = wanted;
 		}
-		if (glint != null) {
-			var texture = glint.texture().get();
+		//?}
+		//? if >=26.3 {
+		if (info.glint() != null) {
+			var texture = info.glint().texture().get();
 			bindTexture(pass, "GlintSampler", viewOf(texture), texture.getSampler());
 		}
 		//?}
 	}
 
+	// An item's own glint pass: its render type, and the texture matrix it scrolls by right now. 26.3 has no
+	// such pass (the item's shader draws the glint), so there is none to capture.
+	//? if >=26.3 {
+	public static net.minecraft.client.renderer.rendertype.RenderType glintPass() {
+		return null;
+	}
+	//?}
+	//? if >=26.2 && <26.3 {
+	/*public static net.minecraft.client.renderer.rendertype.RenderType glintPass() {
+		return net.minecraft.client.renderer.rendertype.RenderTypes.glint();
+	}
+
+	static org.joml.Matrix4f glintMatrix(net.minecraft.client.renderer.rendertype.RenderType layer) {
+		return ((kite.ultimateentityrenderer.client.mixin.RenderSetupAccessor) (Object)
+				((kite.ultimateentityrenderer.client.mixin.RenderTypeAccessor) (Object) layer).dro$setup()).dro$textureTransform().createMatrix();
+	}
+	*///?}
+	//? if >=1.21.11 && <26.2 {
+	/*public static net.minecraft.client.renderer.rendertype.RenderType glintPass() {
+		return net.minecraft.client.renderer.rendertype.RenderTypes.glint();
+	}
+
+	static org.joml.Matrix4f glintMatrix(net.minecraft.client.renderer.rendertype.RenderType layer) {
+		return ((kite.ultimateentityrenderer.client.mixin.RenderSetupAccessor) (Object)
+				((kite.ultimateentityrenderer.client.mixin.RenderTypeAccessor) (Object) layer).dro$setup()).dro$textureTransform().getMatrix();
+	}
+	*///?}
+	//? if >=1.21.9 && <1.21.11 {
+	/*public static net.minecraft.client.renderer.RenderType glintPass() {
+		return net.minecraft.client.renderer.RenderType.glint();
+	}
+
+	// No transform object to ask: the layer's own setup writes the matrix, and is undone at once.
+	static org.joml.Matrix4f glintMatrix(net.minecraft.client.renderer.RenderType layer) {
+		layer.setupRenderState();
+		org.joml.Matrix4f matrix = new org.joml.Matrix4f(RenderSystem.getTextureMatrix());
+		layer.clearRenderState();
+		return matrix;
+	}
+	*///?}
+
 	/** Everything a pass needs once, before the first draw: transforms, samplers, quad indices. */
 	public static void beginDraw(RenderPass pass, Object transforms, GpuTextureView overlay, GpuTextureView lightmap, GpuSampler clamp, int maxIndexCount) {
-		//? if >=26.3 {
+		//? if >=1.21.9 {
 		plainTransforms = transforms;
 		boundTransforms = transforms;
 		//?}
