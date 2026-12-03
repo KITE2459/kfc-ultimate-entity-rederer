@@ -130,8 +130,8 @@ public final class HeldItemKeys {
 
 	/**
 	 * One layer's identity. The quads and the special renderer are compared by identity: each is one
-	 * shared object per model variant, and the quads are lists whose value equality
-	 * would be both slow and pointless here.
+	 * shared object per model variant. From 1.21.5 to 26.2 the quads are a list the layer state owns and
+	 * refills, so there the key copies it and compares the quads in it, again by identity.
 	 */
 	public static final class LayerKey {
 		private final Object quads;
@@ -146,14 +146,14 @@ public final class HeldItemKeys {
 
 		LayerKey(Object quads, ItemTransform transform, Matrix4f local, int[] tints, Object special, Object argument, Object foil) {
 			this.foil = foil;
-			this.quads = quads;
+			this.quads = keep(quads);
 			this.transform = transform;
 			this.local = local;
 			this.tints = tints;
 			this.special = special;
 			this.argument = argument;
 
-			int hash = System.identityHashCode(quads);
+			int hash = quadsHash(quads);
 			hash = hash * 31 + Objects.hashCode(transform);
 			hash = hash * 31 + local.hashCode();
 			hash = hash * 31 + Arrays.hashCode(tints);
@@ -161,10 +161,44 @@ public final class HeldItemKeys {
 			this.hash = (hash * 31 + Objects.hashCode(argument)) * 31 + Objects.hashCode(foil);
 		}
 
+		//? if >=1.21.5 && <26.3 {
+		/*private static Object keep(Object quads) {
+			return List.copyOf((List<?>) quads);
+		}
+
+		private static boolean sameQuads(Object kept, Object live) {
+			List<?> a = (List<?>) kept;
+			List<?> b = (List<?>) live;
+			if (a.size() != b.size()) return false;
+			for (int i = 0; i < a.size(); i++) {
+				if (a.get(i) != b.get(i)) return false;
+			}
+			return true;
+		}
+
+		private static int quadsHash(Object quads) {
+			int hash = 1;
+			for (Object quad : (List<?>) quads) hash = hash * 31 + System.identityHashCode(quad);
+			return hash;
+		}
+		*///?} else {
+		private static Object keep(Object quads) {
+			return quads;
+		}
+
+		private static boolean sameQuads(Object kept, Object live) {
+			return kept == live;
+		}
+
+		private static int quadsHash(Object quads) {
+			return System.identityHashCode(quads);
+		}
+		//?}
+
 		/** Whether a key built from this live layer would equal this one. */
 		boolean matches(LayerRenderStateAccessor layer) {
 			if (layer.dro$foilType() != foil) return false;
-			if (layer.dro$quads() != quads
+			if (!sameQuads(quads, layer.dro$quads())
 					|| layer.dro$specialRenderer() != special
 					|| !Objects.equals(transformOf(layer), transform)
 					|| !localOf(layer).equals(local)
@@ -179,7 +213,7 @@ public final class HeldItemKeys {
 		public boolean equals(Object other) {
 			return other instanceof LayerKey key
 					&& key.hash == hash
-					&& key.quads == quads
+					&& sameQuads(quads, key.quads)
 					&& Objects.equals(key.transform, transform)
 					&& key.local.equals(local)
 					&& Arrays.equals(key.tints, tints)

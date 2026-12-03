@@ -68,7 +68,7 @@ public abstract class ItemDisplayInstancingMixin {
 			Display.ItemDisplay entity, ItemDisplayEntityRenderState state, float partialTicks, CallbackInfo ci) {
 		Display.ItemDisplay.ItemRenderState item = entity.itemRenderState();
 		DisplayMeshKey key = null;
-		// A model that animates or reads world state (a compass) cannot be baked: it would freeze.
+		// An animated model cannot be baked: it would freeze. One that reads the world (a compass) changes its key.
 		//? if >=1.21.6 {
 		if (item != null && !state.item.isEmpty()
 				&& !kite.ultimateentityrenderer.client.instancing.ItemEntityKeys.animated(state.item)) {
@@ -80,7 +80,11 @@ public abstract class ItemDisplayInstancingMixin {
 				&& !item.itemStack().is(net.minecraft.world.item.Items.COMPASS)
 				&& !item.itemStack().is(net.minecraft.world.item.Items.RECOVERY_COMPASS)) {
 		*///?}
-			key = DisplayMeshKey.Item.of(item.itemStack(), item.itemTransform());
+			//? if >=1.21.6 {
+			key = DisplayMeshKey.Item.of(item.itemStack(), item.itemTransform(), state.item);
+			//?} else {
+			/*key = DisplayMeshKey.Item.of(item.itemStack(), item.itemTransform());
+			*///?}
 		}
 		((DroKeyHolder) state).dro$setKey(key);
 	}

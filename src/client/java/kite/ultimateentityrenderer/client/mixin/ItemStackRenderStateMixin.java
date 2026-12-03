@@ -47,7 +47,33 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * model with its own display transform and nothing else.
  */
 @Mixin(ItemStackRenderState.class)
-public abstract class ItemStackRenderStateMixin implements DroKeyHolder, DroHeldItem {
+public abstract class ItemStackRenderStateMixin implements DroKeyHolder, DroHeldItem
+		//? if >=1.21.6 {
+		, kite.ultimateentityrenderer.client.duck.DroModelIdentity
+		//?}
+{
+
+	//? if >=1.21.6 {
+	@Unique
+	private long dro$identity;
+
+	@Override
+	public long dro$modelIdentity() {
+		return dro$identity;
+	}
+
+	@Inject(method = "clear", at = @At("HEAD"))
+	private void dro$forgetIdentity(CallbackInfo ci) {
+		dro$identity = 0;
+	}
+
+	// ponytail: a 64-bit hash of the elements, not the list; equal looks must give equal elements, which
+	// vanilla's icon cache already relies on.
+	@Inject(method = "appendModelIdentityElement", at = @At("HEAD"))
+	private void dro$noteIdentity(Object element, CallbackInfo ci) {
+		dro$identity = dro$identity * 0x100000001b3L ^ element.hashCode();
+	}
+	//?}
 
 	@Unique
 	private DisplayMeshKey dro$key;

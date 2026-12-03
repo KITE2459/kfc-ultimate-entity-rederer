@@ -38,9 +38,9 @@ public final class ItemEntityKeys {
 	//?}
 
 	public static void tag(ItemStackRenderState item, ItemStack stack, ItemDisplayContext context) {
-		// A model that animates or reads world state (a compass) cannot be baked: it would freeze.
+		// An animated model cannot be baked: it would freeze.
 		//? if >=1.21.6 {
-		DisplayMeshKey key = item.isEmpty() || animated(item) ? null : DisplayMeshKey.Item.of(stack, context);
+		DisplayMeshKey key = item.isEmpty() || animated(item) ? null : DisplayMeshKey.Item.of(stack, context, item);
 		//?} else {
 		/*// ponytail: no animated flag before 1.21.6, so the items whose models read the world are listed.
 		DisplayMeshKey key = item.isEmpty() || stack.hasFoil() || stack.is(net.minecraft.world.item.Items.CLOCK)

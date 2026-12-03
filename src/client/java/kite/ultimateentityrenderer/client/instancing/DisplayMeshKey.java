@@ -47,11 +47,21 @@ public sealed interface DisplayMeshKey {
 			net.minecraft.world.item.Item item,
 			int count,
 			DataComponentMap components,
-			ItemDisplayContext context) implements DisplayMeshKey {
+			ItemDisplayContext context,
+			long model) implements DisplayMeshKey {
 
 		public static Item of(ItemStack stack, ItemDisplayContext context) {
-			return new Item(stack.getItem(), stack.getCount(), stack.getComponents(), context);
+			return new Item(stack.getItem(), stack.getCount(), stack.getComponents(), context, 0);
 		}
+
+		//? if >=1.21.6 {
+		/** With what the stack resolved to, so a model that changes with the world gets a mesh per look. */
+		public static Item of(ItemStack stack, ItemDisplayContext context,
+				net.minecraft.client.renderer.item.ItemStackRenderState resolved) {
+			return new Item(stack.getItem(), stack.getCount(), stack.getComponents(), context,
+					((kite.ultimateentityrenderer.client.duck.DroModelIdentity) resolved).dro$modelIdentity());
+		}
+		//?}
 	}
 
 	/**
