@@ -149,6 +149,15 @@ public final class DisplayMesh {
 				break;
 			}
 
+			// Half-transparent pixels need vanilla's sorting. Text keeps its own blended path.
+			if (info.get().blends() && info.get().hasTexture() && !info.get().isTextLayer()
+					&& !DroConfig.get().instancing.translucentTextures
+					&& AnimatedSpriteScan.translucent(info.get(), captured.floatData(index), vertexCount)) {
+				failure = "translucent texture: " + info.get().textureId();
+				supported = false;
+				break;
+			}
+
 			// An animated sprite keeps a fixed place in the atlas - the animation swaps the pixels
 			// there - so the baked UVs stay right and only the sprite's own ticking has to be kept
 			// alive. Collect them and instance the mesh anyway.

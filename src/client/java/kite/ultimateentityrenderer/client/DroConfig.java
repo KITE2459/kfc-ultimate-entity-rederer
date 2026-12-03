@@ -117,6 +117,12 @@ public final class DroConfig {
 		public boolean untexturedLayers = true;
 
 		/**
+		 * Instances textures with half-transparent pixels too. Faster for scenes full of stained glass or ice,
+		 * but instances are not sorted, so overlapping ones and water or glass behind them can look wrong.
+		 */
+		public boolean translucentTextures = false;
+
+		/**
 		 * Restricts text to the default font. Unifont glyphs used to come out smeared because the render
 		 * type's own sampler was ignored; that is fixed, so this is off by default and stays as a switch
 		 * for bisecting a font problem.

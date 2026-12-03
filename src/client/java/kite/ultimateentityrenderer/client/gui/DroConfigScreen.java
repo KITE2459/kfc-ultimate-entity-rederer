@@ -58,6 +58,7 @@ public final class DroConfigScreen extends OptionsSubScreen {
 		list.addSmall(
 				bool("entityModels", inst.entityModels, v -> inst.entityModels = v),
 				bool("heldItems", inst.heldItems, v -> inst.heldItems = v));
+		list.addBig(bool("translucentTextures", inst.translucentTextures, v -> inst.translucentTextures = v));
 		list.addBig(animatedTextures(cfg));
 		list.addSmall(
 				bool("profile", cfg.debug.profile, v -> cfg.debug.profile = v),

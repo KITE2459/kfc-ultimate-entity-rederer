@@ -128,6 +128,11 @@ public final class PartModelInstancing {
 			cache.countSkip("model: outline layer");
 			return false;
 		}
+		// A model faded by its tint (a see-through teammate, a ghost) needs vanilla's sorting.
+		if ((color >>> 24) != 0xFF && !DroConfig.get().instancing.translucentTextures) {
+			cache.countSkip("model: translucent tint");
+			return false;
+		}
 
 		try {
 			Plan plan = plan(root, renderType, manager);

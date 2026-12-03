@@ -16,6 +16,8 @@
 	"kfc-ultimate-entity-renderer.config.itemEntities.tooltip": "떨어진 아이템, 아이템 액자 속 아이템, 던진 아이템(눈덩이, 진주, 포션)을 인스턴싱합니다.",
 	"kfc-ultimate-entity-renderer.config.placedEntities": "액자 틀과 그림",
 	"kfc-ultimate-entity-renderer.config.placedEntities.tooltip": "아이템 액자의 틀과 그림을 인스턴싱합니다. 블록마다 조명이 다른 그림은 블록 하나씩 인스턴싱합니다.",
+	"kfc-ultimate-entity-renderer.config.translucentTextures": "반투명 텍스처",
+	"kfc-ultimate-entity-renderer.config.translucentTextures.tooltip": "반투명 픽셀이 있는 텍스처(색유리, 얼음, 반투명 리소스팩)도 인스턴싱합니다. 빨라지지만 겹친 부분이나 뒤의 물이 이상하게 보일 수 있습니다. 바꾼 뒤 F3+T 를 누르세요.",
 	"kfc-ultimate-entity-renderer.config.heldItems": "손에 든 아이템",
 	"kfc-ultimate-entity-renderer.config.heldItems.tooltip": "엔티티가 3인칭에서 손에 든 아이템(검, 도구, 블록 등)을 인스턴싱합니다. 인챈트된 아이템은 바닐라가 그립니다. 손에 든 아이템이 이상해 보이면 끄세요.",
 	"kfc-ultimate-entity-renderer.config.fabricMeshes": "Fabric 메시 모델",

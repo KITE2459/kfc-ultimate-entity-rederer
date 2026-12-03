@@ -207,6 +207,7 @@ Sodium 에 컴파일 의존 없이 리플렉션으로 연결하며, 구버전(st
     "entityModels": true,
     "heldItems": true,
     "untexturedLayers": true,
+    "translucentTextures": false,
     "defaultFontOnly": false,
     "maxMeshes": 2048,
     "maxVerticesPerMesh": 16384
@@ -245,6 +246,7 @@ Sodium 에 컴파일 의존 없이 리플렉션으로 연결하며, 구버전(st
 | `instancing.heldItems` | 엔티티가 3인칭에서 손에 든 아이템. 손 아이템 상태에 표식을 달고, 제출 시점에 **아이템이 실제로 풀린 모델**(쿼드·변환·틴트)로 키를 만듭니다. 활의 당김 단계나 방패 막기처럼 든 사람에 따라 모델이 달라지기 때문입니다. 머리·방패·현수막(전용 렌더러)은 렌더러 객체와 스택 데이터(값 비교)를 키에 넣어 함께 인스턴싱하고, 인챈트(반짝임)만 바닐라가 그립니다. 1인칭 손은 투영이 달라 대상이 아닙니다 |
 | `instancing.itemEntities` | 떨어진 아이템, 아이템 액자 속 아이템, 던진 아이템(눈덩이·진주·포션). 스택이 그리는 사본 하나가 인스턴스 하나입니다. 액자 틀과 지도는 바닐라가 그립니다 |
 | `instancing.untexturedLayers` | 텍스처 없는 레이어(텍스트 배경 쿼드) |
+| `instancing.translucentTextures` | 기본 `false`. 블렌드 레이어가 **반투명 픽셀**(알파가 중간값)을 읽으면 바닐라에 맡깁니다. 인스턴스는 거리순 정렬이 없고 물·유리보다 먼저 그려지기 때문입니다. 레이어가 아니라 픽셀로 판단하므로, 블렌드 레이어를 쓰는 플레이어 스킨은 그대로 인스턴싱합니다. 파일이 없는 텍스처(내려받은 스킨)는 읽을 수 없어 불투명으로 봅니다. 색유리·얼음 디스플레이가 많은 곳에서 속도가 필요하면 켜세요 |
 | `instancing.defaultFontOnly` | 기본 글꼴 텍스트만 인스턴싱 |
 | `instancing.maxMeshes` | 캐시에 둘 메시 수. 넘으면 비우고 처음부터. 키가 반복되지 않는 무언가가 있다는 신호입니다 |
 | `instancing.maxVerticesPerMesh` | 한 디스플레이의 정점 상한 |

@@ -123,6 +123,12 @@ public record RenderLayerInfo(
 		if (shaderOverridden(shaderPath(pipeline, true)) || shaderOverridden(shaderPath(pipeline, false))) {
 			return Optional.empty();
 		}
+		// Before 26.3 our shader carries copies of these helpers instead of including them, so the same applies.
+		//? if <26.3 {
+		/*if (shaderOverridden("include/fog") || shaderOverridden("include/light")) {
+			return Optional.empty();
+		}
+		*///?}
 
 		// Raster state is taken from the layer's own pipeline and handed to ours unchanged, so
 		// reverse-Z, blend functions and depth bias are whatever vanilla says rather than a copy of it.
@@ -174,7 +180,7 @@ public record RenderLayerInfo(
 		return OVERRIDDEN.computeIfAbsent(path, p -> {
 			try {
 				// .vsh/.fsh from 1.21.5, a .json program definition before.
-				for (String ext : new String[] {".vsh", ".fsh", ".json"}) {
+				for (String ext : new String[] {".vsh", ".fsh", ".json", ".glsl"}) {
 					//? if >=1.21.11 {
 					Identifier id = Identifier.fromNamespaceAndPath("minecraft", "shaders/" + p + ext);
 					//?} else {
@@ -356,6 +362,12 @@ public record RenderLayerInfo(
 
 	public boolean blends() {
 		return colorTarget.blendFunction().isPresent();
+	}
+
+	/** Glyph and see-through text layers. */
+	public boolean isTextLayer() {
+		String path = shaderPath(pipelineOf(layer), false);
+		return path.startsWith("core/rendertype_text") || path.startsWith("core/text");
 	}
 
 	public boolean depthTest() {

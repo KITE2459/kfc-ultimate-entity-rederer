@@ -2,7 +2,9 @@ package kite.ultimateentityrenderer.client.instancing;
 
 //? if >=1.21 {
 
+import com.mojang.blaze3d.platform.NativeImage;
 import kite.ultimateentityrenderer.client.cache.CapturingVertexConsumer;
+import kite.ultimateentityrenderer.client.mixin.SpriteContentsAccessor;
 //? if >=26.1 {
 import net.fabricmc.fabric.api.client.renderer.v1.sprite.SpriteFinder;
 //?} else {
@@ -82,11 +84,7 @@ public final class AnimatedSpriteScan {
 
 			// TextureAtlas implements FabricSpriteAtlasTexture, so this is the same lookup as
 			// the deprecated SpriteFinder.get(atlas) without the warning.
-			//? if >=1.21.5 {
-			finder = atlas.spriteFinder();
-			//?} else {
-			/*finder = SpriteFinder.get(atlas);
-			*///?}
+			finder = finderOf(atlas);
 		} catch (Throwable ignored) {
 			return UNKNOWN;
 		}
@@ -113,6 +111,83 @@ public final class AnimatedSpriteScan {
 		}
 
 		return found == null ? NONE : found.toArray(new TextureAtlasSprite[0]);
+	}
+
+	private static SpriteFinder finderOf(TextureAtlas atlas) {
+		//? if >=1.21.5 {
+		return atlas.spriteFinder();
+		//?} else {
+		/*return SpriteFinder.get(atlas);
+		*///?}
+	}
+
+	/** Per sprite or per standalone texture id; an item model asks about one sprite for every quad. */
+	private static final java.util.Map<Object, Boolean> TRANSLUCENT = new java.util.HashMap<>();
+
+	/** Resource reload: the pixels may be another pack's now. */
+	public static void forgetTranslucency() {
+		TRANSLUCENT.clear();
+	}
+
+	/**
+	 * Whether a blended layer samples a texture with half-transparent pixels. Those have to be sorted against
+	 * each other and against water and glass, which vanilla does and one instanced draw cannot.
+	 *
+	 * <p>The pixels decide, not the layer: player models are built on a blended layer and are all but binary.
+	 * A texture with no file or sprite behind it (a downloaded skin) cannot be read and counts as opaque.
+	 */
+	public static boolean translucent(RenderLayerInfo info, float[] floats, int vertexCount) {
+		try {
+			if (!(Minecraft.getInstance().getTextureManager().getTexture(info.textureId()) instanceof TextureAtlas atlas)) {
+				return TRANSLUCENT.computeIfAbsent(info.textureId(), id -> fileIsTranslucent(info, info.alphaCutout()));
+			}
+			SpriteFinder finder = finderOf(atlas);
+			int stride = CapturingVertexConsumer.FLOATS;
+			for (int quad = 0; quad + 3 < vertexCount; quad += 4) {
+				float u = 0.0F;
+				float v = 0.0F;
+				for (int corner = 0; corner < 4; corner++) {
+					int offset = (quad + corner) * stride;
+					u += floats[offset + 3];
+					v += floats[offset + 4];
+				}
+				TextureAtlasSprite sprite = finder.find(u * 0.25F, v * 0.25F);
+				if (sprite != null && TRANSLUCENT.computeIfAbsent(sprite, s -> hasPartialAlpha(
+						((SpriteContentsAccessor) (Object) sprite.contents()).dro$originalImage(), info.alphaCutout()))) {
+					return true;
+				}
+			}
+		} catch (Throwable ignored) {
+			// cannot tell: instance as before
+		}
+		return false;
+	}
+
+	private static boolean fileIsTranslucent(RenderLayerInfo info, float cutout) {
+		var resource = Minecraft.getInstance().getResourceManager().getResource(info.textureId());
+		if (resource.isEmpty()) return false;
+		try (var stream = resource.get().open(); NativeImage image = NativeImage.read(stream)) {
+			return hasPartialAlpha(image, cutout);
+		} catch (java.io.IOException ignored) {
+			return false;
+		}
+	}
+
+	/** A pixel the shader keeps (not below the cutout) that is visibly neither clear nor solid. */
+	private static boolean hasPartialAlpha(NativeImage image, float cutout) {
+		int lowest = Math.max(1, (int) Math.ceil(cutout * 255.0F));
+		for (int y = 0; y < image.getHeight(); y++) {
+			for (int x = 0; x < image.getWidth(); x++) {
+				// Alpha is the top byte in both pixel orders.
+				//? if >=1.21.2 {
+				int alpha = image.getPixel(x, y) >>> 24;
+				//?} else {
+				/*int alpha = image.getPixelRGBA(x, y) >>> 24;
+				*///?}
+				if (alpha >= lowest && alpha < 250) return true;
+			}
+		}
+		return false;
 	}
 
 	private static boolean isAnimated(TextureAtlasSprite sprite) {

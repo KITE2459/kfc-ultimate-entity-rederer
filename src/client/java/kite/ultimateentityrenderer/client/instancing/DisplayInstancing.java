@@ -129,6 +129,7 @@ public final class DisplayInstancing {
 		MANAGER.close();
 		DisplayPipelines.INSTANCE.forgetCompiled();
 		RenderLayerInfo.forgetShaderOverrides();
+		AnimatedSpriteScan.forgetTranslucency();
 	}
 }
 //?}
