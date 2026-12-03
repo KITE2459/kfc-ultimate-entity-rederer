@@ -13,6 +13,7 @@
 //   NO_OVERLAY               skip the hurt/white overlay
 
 #include <minecraft:fog.glsl>
+#include <minecraft:oit.glsl>
 
 uniform sampler2D Sampler0;
 
@@ -26,7 +27,9 @@ layout(location = 4) in vec4 lightMapColor;
 layout(location = 5) in vec4 overlayColor;
 layout(location = 6) in vec2 texCoord0;
 
+#ifndef OIT_ALPHA_ONLY
 layout(location = 0) out vec4 fragColor;
+#endif
 
 void main() {
 #if defined(NO_TEXTURE)
@@ -55,6 +58,9 @@ void main() {
     }
 #endif
 
+#ifdef OIT_ALPHA_ONLY
+    executeAlphaOnlyPhase(gl_FragCoord.z, color.a);
+#else
 #ifndef NO_OVERLAY
     color.rgb = mix(overlayColor.rgb, color.rgb, overlayColor.a);
 #endif
@@ -62,9 +68,16 @@ void main() {
     color *= lightMapColor;
 #endif
 
+#ifdef OIT_ACCUMULATE
+    color = sampleColorForAccumulation(color);
+    vec4 fogColor = vec4(FogColor.rgb * color.a, FogColor.a);
+#else
+    vec4 fogColor = FogColor;
+#endif
     fragColor = apply_fog(
         color,
         sphericalVertexDistance, cylindricalVertexDistance,
         FogEnvironmentalStart, FogEnvironmentalEnd, FogRenderDistanceStart, FogRenderDistanceEnd,
-        FogColor);
+        fogColor);
+#endif
 }

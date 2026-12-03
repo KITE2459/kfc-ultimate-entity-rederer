@@ -458,6 +458,43 @@ public final class RenderCompat {
 		*///?}
 	}
 
+	//? if <26.2 && >=1.21.6 {
+	/*private static GpuBuffer previousSortedBuffer;
+
+	// The sorted records, as one uniform buffer with a whole block of slack so the last run can bind one.
+	static GpuBuffer uploadBlocks(ByteBuffer records) {
+		if (previousSortedBuffer != null) previousSortedBuffer.close();
+		previousSortedBuffer = RenderSystem.getDevice().createBuffer(
+				() -> "Sorted display instances", GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, records.remaining() + BLOCK_BYTES);
+		RenderSystem.getDevice().createCommandEncoder().writeToBuffer(previousSortedBuffer.slice(0, records.remaining()), records);
+		return previousSortedBuffer;
+	}
+	*///?}
+
+	//? if <26.3 && >=26.2 {
+	/*// A pass on a layer's own output target, with the default uniforms, as vanilla opens one.
+	static RenderPass openPass(com.mojang.blaze3d.pipeline.RenderTarget target) {
+		GpuTextureView color = RenderSystem.outputColorTextureOverride != null
+				? RenderSystem.outputColorTextureOverride
+				: target.getColorTextureView();
+		RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "Display instancing, translucent",
+				color, java.util.Optional.empty(), target.getDepthTextureView(), java.util.OptionalDouble.empty());
+		RenderSystem.bindDefaultUniforms(pass);
+		return pass;
+	}
+	*///?} else if <26.2 && >=26.1 {
+	/*// A pass on a layer's own output target, with the default uniforms, as vanilla opens one.
+	static RenderPass openPass(com.mojang.blaze3d.pipeline.RenderTarget target) {
+		GpuTextureView color = RenderSystem.outputColorTextureOverride != null
+				? RenderSystem.outputColorTextureOverride
+				: target.getColorTextureView();
+		RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "Display instancing, translucent",
+				color, java.util.OptionalInt.empty(), target.getDepthTextureView(), java.util.OptionalDouble.empty());
+		RenderSystem.bindDefaultUniforms(pass);
+		return pass;
+	}
+	*///?}
+
 	// ------------------------------------------------------------------ texture views and the main pass
 
 	/** The view a layer's texture is bound through. */

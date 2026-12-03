@@ -56,7 +56,18 @@ public final class DisplayInstanceManager {
 		RenderLayerInfo info;
 		InstancedMesh mesh;
 		RenderCompat.PipelineHandle pipeline;
+		boolean sorted;
+		RenderCompat.PipelineHandle[] oit;
 	}
+
+	private final SortedDraws sortedDraws = new SortedDraws();
+	/** Index of the sorted records in this frame's upload, or -1 when there is nothing to draw sorted. */
+	private int sortedSlice = -1;
+	//? if <26.2 && >=1.21.6 {
+	/*private com.mojang.blaze3d.buffers.GpuBuffer sortedBuffer;
+	*///?} else if <1.21.6 {
+	/*private ByteBuffer sortedBuffer;
+	*///?}
 
 	/** {@link #drawItems} never shrinks; this is how many of its entries belong to the current frame. */
 	private int drawItemCount;
@@ -171,6 +182,8 @@ public final class DisplayInstanceManager {
 
 		instancesThisFrame = 0;
 		collecting = true;
+		sortedDraws.clear();
+		sortedSlice = -1;
 	}
 
 	/** {@link #submitKnown} results. */
@@ -295,6 +308,8 @@ public final class DisplayInstanceManager {
 				item.info = info;
 				item.mesh = shared;
 				item.pipeline = mesh.layerPipeline(layer);
+				item.sorted = mesh.layerSorted(layer);
+				item.oit = mesh.layerOitPipelines(layer);
 			}
 
 			int offset = shared.nextInstance();
@@ -422,11 +437,17 @@ public final class DisplayInstanceManager {
 		for (int i = 0; i < drawItemCount; i++) {
 			DrawItem item = drawItems.get(i);
 			if (item.mesh.instanceCount() == 0) continue;
+			if (item.sorted) {
+				maxIndexCount = Math.max(maxIndexCount, item.mesh.indexCount());
+				sortedDraws.add(item.info, item.mesh, item.pipeline, item.oit);
+				continue;
+			}
 			ready[readyCount++] = item;
 			maxIndexCount = Math.max(maxIndexCount, item.mesh.indexCount());
 			uploadData.add(item.mesh.instanceBytes());
 		}
-		if (readyCount == 0) {
+		boolean nothing = readyCount == 0 && sortedDraws.isEmpty();
+		if (nothing) {
 			lastDrawExit = "nothing";
 			return;
 		}
@@ -446,6 +467,22 @@ public final class DisplayInstanceManager {
 		/*GpuSampler clamp = null;
 		*///?}
 
+		//? if >=26.2 {
+		if (!sortedDraws.isEmpty()) {
+			sortedSlice = uploadData.size();
+			uploadData.add(sortedDraws.sort());
+		}
+		//?} else if >=1.21.6 {
+		/*if (!sortedDraws.isEmpty()) {
+			sortedSlice = 0;
+			sortedBuffer = RenderCompat.uploadBlocks(sortedDraws.sort());
+		}
+		*///?} else {
+		/*if (!sortedDraws.isEmpty()) {
+			sortedSlice = 0;
+			sortedBuffer = sortedDraws.sort();
+		}
+		*///?}
 		// One upload for every mesh; each gets a slice of this frame's transient memory.
 		preparedSet = RenderCompat.uploadInstances(uploadData);
 		preparedCount = readyCount;
@@ -467,9 +504,6 @@ public final class DisplayInstanceManager {
 		GpuTextureView overlay = preparedOverlay;
 		GpuSampler clamp = preparedClamp;
 		RenderCompat.InstanceSet instanceSet = preparedSet;
-		preparedLightmap = null;
-		preparedOverlay = null;
-		preparedSet = null;
 
 
 		//? if >=1.21.6 {
@@ -477,7 +511,6 @@ public final class DisplayInstanceManager {
 		//?}
 		// Every mesh made sure the shared quad index buffer was big enough when it was uploaded.
 		RenderCompat.beginDraw(pass, preparedTransforms, overlay, lightmap, clamp, maxIndexCount);
-		preparedTransforms = null;
 
 		pipelineIds.clear();
 		textureIds.clear();
@@ -556,6 +589,73 @@ public final class DisplayInstanceManager {
 		//? if >=1.21.6 {
 		pass.popDebugGroup();
 		//?}
+
+		//? if <26.1 {
+		/*// Before 26.1 the opaque draw already runs after vanilla's translucent features, or before the translucent
+		// terrain, so the sorted instances follow in the same pass.
+		// ponytail: into the main target even under Fabulous graphics.
+		if (sortedSlice >= 0) {
+			drawTranslucent(pass, -1, info -> true);
+			finishSorted();
+		}
+		*///?}
+	}
+
+	//? if >=26.3 {
+	public void drawSorted(RenderPass pass) {
+		if (sortedSlice < 0) return;
+		drawTranslucent(pass, -1, info -> true);
+		finishSorted();
+	}
+
+	// One of the three Improved Transparency passes; the records stay for the next one.
+	public void drawOit(int stage, RenderPass pass) {
+		if (sortedSlice < 0) return;
+		drawTranslucent(pass, stage, info -> true);
+		// The hand's classic translucent pass comes next and must not find the world's records still pending.
+		if (stage == 2) finishSorted();
+	}
+	//?} else if >=26.1 {
+	/*// Each layer names the target vanilla draws it into: the main one, or under Improved Transparency one of
+	// its own, composited afterwards. Order only matters within a target.
+	public void drawSorted() {
+		if (sortedSlice < 0) return;
+		for (com.mojang.blaze3d.pipeline.RenderTarget target : sortedDraws.targets()) {
+			try (RenderPass pass = RenderCompat.openPass(target)) {
+				drawTranslucent(pass, -1, info -> info.layer().outputTarget().getRenderTarget() == target);
+			}
+		}
+		finishSorted();
+	}
+	*///?}
+
+	private void finishSorted() {
+		drawnLastFrame += sortedDraws.instanceCount();
+		sortedSlice = -1;
+		sortedDraws.clear();
+	}
+
+	private void drawTranslucent(RenderPass pass, int stage, java.util.function.Predicate<RenderLayerInfo> only) {
+		long profileStart = DroProfiler.begin();
+		//? if >=1.21.6 {
+		pass.pushDebugGroup(() -> "Display instancing, translucent");
+		//?}
+		RenderCompat.beginDraw(pass, preparedTransforms, preparedOverlay, preparedLightmap, preparedClamp, preparedMaxIndexCount);
+		//? if >=26.2 {
+		int draws = sortedDraws.draw(pass, preparedSet.slices.get(sortedSlice), preparedLightmap, preparedClamp, stage, only);
+		//?} else {
+		/*int draws = sortedDraws.draw(pass, sortedBuffer, preparedLightmap, preparedClamp, stage, only);
+		*///?}
+		RenderCompat.endDraw(pass);
+		//? if >=1.21.6 {
+		pass.popDebugGroup();
+		//?}
+		if (draws < 0) {
+			stalePipelines = true;
+		} else if (stage <= 0) {
+			drawCallsLastFrame += draws;
+		}
+		DroProfiler.end(DroProfiler.Section.GPU_DRAW, profileStart);
 	}
 
 	public void close() {
@@ -578,6 +678,8 @@ public final class DisplayInstanceManager {
 		}
 		drawItemCount = 0;
 		collecting = false;
+		sortedDraws.clear();
+		sortedSlice = -1;
 	}
 
 	/** Convenience for the common case of a display that needs no colour change. */

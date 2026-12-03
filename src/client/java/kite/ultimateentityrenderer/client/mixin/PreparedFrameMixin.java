@@ -26,6 +26,18 @@ public abstract class PreparedFrameMixin {
 	private void dro$drawInstances(RenderPass renderPass, CallbackInfo ci) {
 		DisplayInstancing.draw(renderPass);
 	}
+
+	// Only the classic transparency path calls this for the world; the hand and GUI call it too, with nothing pending.
+	@Inject(method = "executeTranslucent(Lcom/mojang/renderpearl/api/commands/RenderPass;)V", at = @At("RETURN"))
+	private void dro$drawSortedInstances(RenderPass renderPass, CallbackInfo ci) {
+		DisplayInstancing.drawTranslucent(renderPass);
+	}
+
+	// Improved Transparency's counterpart: the world's feature pass of each stage.
+	@Inject(method = "executeOit(Lnet/minecraft/client/renderer/oit/OitStage;Lcom/mojang/renderpearl/api/commands/RenderPass;)V", at = @At("RETURN"))
+	private void dro$drawOitInstances(net.minecraft.client.renderer.oit.OitStage stage, RenderPass renderPass, CallbackInfo ci) {
+		DisplayInstancing.drawOit(stage.ordinal(), renderPass);
+	}
 	//?} else {
 	/*// Before 26.3 the solid phase is handed no pass: each feature opens its own on the world's targets.
 	// So this opens one the same way, with the default uniforms bound, once the solid features are down.
@@ -42,6 +54,11 @@ public abstract class PreparedFrameMixin {
 			com.mojang.blaze3d.systems.RenderSystem.bindDefaultUniforms(pass);
 			DisplayInstancing.draw(pass);
 		}
+	}
+
+	@Inject(method = "executeTranslucent()V", at = @At("RETURN"))
+	private void dro$drawSortedInstances(CallbackInfo ci) {
+		DisplayInstancing.drawTranslucent();
 	}
 	*///?}
 }

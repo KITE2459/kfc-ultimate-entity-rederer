@@ -206,7 +206,14 @@ public final class InstancedMesh {
 	// Uploads this frame's records and draws them. The program and raster state are already set.
 	public void draw() {
 		if (instanceCount == 0 || closed) return;
-		ByteBuffer bytes = instanceBytes();
+		drawRecords(instanceBytes(), 0, instanceCount);
+	}
+
+	// Draws {@code count} records starting at {@code offset} in {@code source}, at most as many as this frame has.
+	void drawRecords(ByteBuffer source, int offset, int count) {
+		if (closed) return;
+		int end = offset + count * DisplayVertexFormat.INSTANCE_STRIDE;
+		ByteBuffer bytes = source.duplicate().order(source.order()).limit(end).position(offset);
 		GlApi._glBindBuffer(GL15.GL_ARRAY_BUFFER, instanceBuffer);
 		int needed = instanceCapacity * DisplayVertexFormat.INSTANCE_STRIDE;
 		if (needed > uploadedCapacity) {
@@ -216,7 +223,7 @@ public final class InstancedMesh {
 		GL15.glBufferSubData(GL15.GL_ARRAY_BUFFER, 0L, bytes);
 		GlApi._glBindBuffer(GL15.GL_ARRAY_BUFFER, 0);
 		GlApi._glBindVertexArray(vao);
-		GL33.glDrawElementsInstanced(org.lwjgl.opengl.GL11.GL_TRIANGLES, indexCount, org.lwjgl.opengl.GL11.GL_UNSIGNED_INT, 0L, instanceCount);
+		GL33.glDrawElementsInstanced(org.lwjgl.opengl.GL11.GL_TRIANGLES, indexCount, org.lwjgl.opengl.GL11.GL_UNSIGNED_INT, 0L, count);
 	}
 
 	public void close() {

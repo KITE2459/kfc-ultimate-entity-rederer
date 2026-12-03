@@ -53,8 +53,11 @@ layout(location = 12) in ivec4 LightOverlay; // xy lightmap uv, zw overlay uv
 layout(location = 13) in vec4 Tint;
 #endif
 
+// A pipeline that does not bind a sampler refuses a shader that so much as declares it.
+#ifndef OIT_ALPHA_ONLY
 uniform sampler2D Sampler1; // overlay
 uniform sampler2D Sampler2; // lightmap
+#endif
 
 layout(location = 0) out float sphericalVertexDistance;
 layout(location = 1) out float cylindricalVertexDistance;
@@ -86,8 +89,11 @@ void main() {
     vec3 pos = (mat4(M0, M1, M2, M3) * vec4(Position, 1.0)).xyz;
     gl_Position = ProjMat * ModelViewMat * vec4(pos, 1.0);
 
+    // The first two Improved Transparency passes only need position, alpha and UV.
+#ifndef OIT_ALPHA_ONLY
     sphericalVertexDistance = fog_spherical_distance(pos);
     cylindricalVertexDistance = fog_cylindrical_distance(pos);
+#endif
 
     vec4 baseColor = Color * Tint;
 #ifdef PER_FACE_LIGHTING
@@ -102,9 +108,11 @@ void main() {
     vertexColor = baseColor;
 #endif
 
+#ifndef OIT_ALPHA_ONLY
     ivec2 uv2 = max(LightOverlay.xy, CapturedUV2);
     lightMapColor = sample_lightmap(Sampler2, uv2);
     overlayColor = texelFetch(Sampler1, LightOverlay.zw, 0);
+#endif
 
     texCoord0 = UV0;
 }

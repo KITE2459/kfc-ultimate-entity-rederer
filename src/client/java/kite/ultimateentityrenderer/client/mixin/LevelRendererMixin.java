@@ -19,5 +19,12 @@ public abstract class LevelRendererMixin {
 	private void dro$beginFrame(CallbackInfo ci) {
 		DisplayInstancing.beginFrame();
 	}
+
+	// The main pass: right after vanilla's translucent features are flushed, before translucent terrain.
+	@Inject(method = "lambda$addMainPass$0", at = @At(value = "INVOKE",
+			target = "Lnet/minecraft/client/renderer/OutlineBufferSource;endOutlineBatch()V"))
+	private void dro$drawSortedInstances(CallbackInfo ci) {
+		DisplayInstancing.drawTranslucent();
+	}
 }
 *///?}

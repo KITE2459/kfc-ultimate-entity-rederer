@@ -1,0 +1,230 @@
+package kite.ultimateentityrenderer.client.instancing;
+
+//? if >=1.21 {
+
+//? if >=26.3 {
+import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
+import com.mojang.renderpearl.api.commands.RenderPass;
+import com.mojang.renderpearl.api.textures.GpuSampler;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
+//?} else if >=26.2 {
+/*import com.mojang.blaze3d.buffers.GpuBufferSlice;
+import com.mojang.blaze3d.systems.RenderPass;
+import com.mojang.blaze3d.textures.GpuSampler;
+import com.mojang.blaze3d.textures.GpuTextureView;
+*///?} else if >=1.21.11 {
+/*import com.mojang.blaze3d.buffers.GpuBuffer;
+import com.mojang.blaze3d.systems.RenderPass;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.textures.GpuSampler;
+import com.mojang.blaze3d.textures.GpuTextureView;
+*///?} else if >=1.21.6 {
+/*import com.mojang.blaze3d.buffers.GpuBuffer;
+import com.mojang.blaze3d.systems.RenderPass;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.textures.GpuTextureView;
+*///?} else if >=1.21.5 {
+/*import com.mojang.blaze3d.systems.RenderPass;
+*///?}
+import net.minecraft.client.renderer.texture.AbstractTexture;
+import org.lwjgl.system.MemoryUtil;
+
+import java.nio.ByteBuffer;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
+/**
+ * The half-transparent layers of a frame: every instance of every such mesh in one list, farthest first, which
+ * is how vanilla orders its translucent submits (by the distance of the pose's origin). Neighbours in that order
+ * that share a mesh stay one draw (a "run"); the rest are one draw each, which is what correct blending costs.
+ *
+ * <p>From 1.21.6 to 26.1 the records reach the shader through a uniform block, so each run starts on a
+ * block-offset boundary and is no longer than the block's array. On 1.21.5 and older each run is written into
+ * its mesh's own instance buffer as it is drawn.
+ *
+ * <p>Under Improved Transparency on 26.3 the same list is drawn once per stage with the stage's pipelines; the
+ * order does not matter there.
+ *
+ * <p>ponytail: sorted per instance, not per quad. Two instances that overlap or sit inside each other are ordered
+ * as wholes, where vanilla also sorts the quads of one consolidated draw.
+ */
+final class SortedDraws {
+	private static final int STRIDE = DisplayVertexFormat.INSTANCE_STRIDE;
+
+	private final List<RenderLayerInfo> infos = new ArrayList<>();
+	private final List<InstancedMesh> meshes = new ArrayList<>();
+	private final List<RenderCompat.PipelineHandle> pipelines = new ArrayList<>();
+	private final List<RenderCompat.PipelineHandle[]> oitPipelines = new ArrayList<>();
+
+	private long[] keys = new long[256];
+	private int[] meshOf = new int[256];
+	private int[] instanceOf = new int[256];
+	private int count;
+	private ByteBuffer records;
+
+	// The runs of the sorted order: which mesh, where its records start in the buffer, how many.
+	private int[] runMesh = new int[256];
+	private int[] runOffset = new int[256];
+	private int[] runLength = new int[256];
+	private int runs;
+
+	void clear() {
+		infos.clear();
+		meshes.clear();
+		pipelines.clear();
+		oitPipelines.clear();
+		count = 0;
+		runs = 0;
+	}
+
+	boolean isEmpty() {
+		return meshes.isEmpty();
+	}
+
+	void add(RenderLayerInfo info, InstancedMesh mesh, RenderCompat.PipelineHandle pipeline, RenderCompat.PipelineHandle[] oit) {
+		infos.add(info);
+		meshes.add(mesh);
+		pipelines.add(pipeline);
+		oitPipelines.add(oit);
+	}
+
+	/** @return this frame's instance records in draw order, to be uploaded as one buffer */
+	ByteBuffer sort() {
+		count = 0;
+		for (int m = 0; m < meshes.size(); m++) {
+			ByteBuffer source = meshes.get(m).staging();
+			for (int i = 0; i < meshes.get(m).instanceCount(); i++) {
+				if (count == keys.length) {
+					keys = Arrays.copyOf(keys, count * 2);
+					meshOf = Arrays.copyOf(meshOf, count * 2);
+					instanceOf = Arrays.copyOf(instanceOf, count * 2);
+					runMesh = Arrays.copyOf(runMesh, count * 2);
+					runOffset = Arrays.copyOf(runOffset, count * 2);
+					runLength = Arrays.copyOf(runLength, count * 2);
+				}
+				// The translation column of the instance matrix: the camera-relative origin.
+				float x = source.getFloat(i * STRIDE + 48);
+				float y = source.getFloat(i * STRIDE + 52);
+				float z = source.getFloat(i * STRIDE + 56);
+				// A non-negative float's bits order like the float; inverted so the farthest sorts first.
+				int distance = Float.floatToIntBits(x * x + y * y + z * z);
+				meshOf[count] = m;
+				instanceOf[count] = i;
+				keys[count] = ((long) (Integer.MAX_VALUE - distance) << 32) | count;
+				count++;
+			}
+		}
+		Arrays.sort(keys, 0, count);
+
+		//? if >=26.2 {
+		int align = 1;
+		int longest = Integer.MAX_VALUE;
+		//?} else if >=1.21.6 {
+		/*int align = RenderSystem.getDevice().getUniformOffsetAlignment();
+		int longest = RenderCompat.INSTANCES_PER_DRAW;
+		*///?} else {
+		/*int align = 1;
+		int longest = Integer.MAX_VALUE;
+		*///?}
+		int needed = Math.max(count, 1) * (STRIDE + align);
+		if (records == null || records.capacity() < needed) {
+			if (records != null) MemoryUtil.memFree(records);
+			records = MemoryUtil.memAlloc(Integer.highestOneBit(needed) * 2);
+		}
+		records.clear();
+		runs = 0;
+		int at = 0;
+		for (int d = 0; d < count; d++) {
+			int from = (int) keys[d];
+			int m = meshOf[from];
+			if (runs == 0 || runMesh[runs - 1] != m || runLength[runs - 1] == longest) {
+				at = (at + align - 1) / align * align;
+				runMesh[runs] = m;
+				runOffset[runs] = at;
+				runLength[runs] = 0;
+				runs++;
+			}
+			records.put(at, meshes.get(m).staging(), instanceOf[from] * STRIDE, STRIDE);
+			at += STRIDE;
+			runLength[runs - 1]++;
+		}
+		return records.limit(at);
+	}
+
+	/**
+	 * @param uploaded the buffer {@link #sort()} returned, on the GPU
+	 * @param stage    the Improved Transparency stage, or -1 for the classic blended draw
+	 * @param only     which layers belong in this pass
+	 * @return the number of draw calls, or -1 when a pipeline had been deleted by a reload
+	 */
+	//? if >=26.2 {
+	int draw(RenderPass pass, GpuBufferSlice uploaded, GpuTextureView lightmap, GpuSampler clamp, int stage,
+			java.util.function.Predicate<RenderLayerInfo> only) {
+	//?} else if >=1.21.6 {
+	/*int draw(RenderPass pass, GpuBuffer uploaded, GpuTextureView lightmap, GpuSampler clamp, int stage,
+			java.util.function.Predicate<RenderLayerInfo> only) {
+	*///?} else {
+	/*int draw(RenderPass pass, ByteBuffer uploaded, GpuTextureView lightmap, GpuSampler clamp, int stage,
+			java.util.function.Predicate<RenderLayerInfo> only) {
+	*///?}
+		int draws = 0;
+		boolean stale = false;
+		for (int run = 0; run < runs; run++) {
+			int m = runMesh[run];
+			if (!only.test(infos.get(m))) continue;
+
+			RenderCompat.PipelineHandle pipeline = stage < 0 ? pipelines.get(m) : oitPipelines.get(m)[stage];
+			if (pipeline.isClosed()) {
+				stale = true;
+				continue;
+			}
+			RenderLayerInfo info = infos.get(m);
+			GpuTextureView view = lightmap;
+			GpuSampler sampler = clamp;
+			if (info.hasTexture()) {
+				AbstractTexture texture = info.resolveTexture();
+				if (texture == null) continue;
+				try {
+					view = RenderCompat.viewOf(texture);
+					sampler = info.samplerFor(texture);
+				} catch (IllegalStateException notInitialised) {
+					continue;
+				}
+			}
+			InstancedMesh mesh = meshes.get(m);
+			pipeline.bind(pass);
+			RenderCompat.bindTexture(pass, "Sampler0", view, sampler);
+			//? if >=26.2 {
+			pass.setVertexBuffer(0, mesh.vertexBuffer().slice());
+			pass.setVertexBuffer(1, uploaded.slice(runOffset[run], (long) runLength[run] * STRIDE));
+			pass.drawIndexed(mesh.indexCount(), runLength[run], 0, 0, 0);
+			//?} else if >=1.21.6 {
+			/*pass.setVertexBuffer(0, mesh.vertexBuffer());
+			pass.setUniform("InstanceData", uploaded.slice(runOffset[run], RenderCompat.BLOCK_BYTES));
+			pass.drawIndexed(0, 0, mesh.indexCount(), runLength[run]);
+			*///?} else {
+			/*mesh.drawRecords(uploaded, runOffset[run], runLength[run]);
+			*///?}
+			draws++;
+		}
+		return stale ? -1 : draws;
+	}
+
+	//? if <26.3 && >=26.1 {
+	/*// The render targets this frame's layers belong to, each once.
+	List<com.mojang.blaze3d.pipeline.RenderTarget> targets() {
+		List<com.mojang.blaze3d.pipeline.RenderTarget> targets = new ArrayList<>(2);
+		for (RenderLayerInfo info : infos) {
+			com.mojang.blaze3d.pipeline.RenderTarget target = info.layer().outputTarget().getRenderTarget();
+			if (!targets.contains(target)) targets.add(target);
+		}
+		return targets;
+	}
+	*///?}
+
+	int instanceCount() {
+		return count;
+	}
+}
+//?}

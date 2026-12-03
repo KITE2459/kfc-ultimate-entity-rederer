@@ -61,6 +61,54 @@ public final class DisplayPipelines {
 	private final Map<RenderLayerInfo.PipelineKey, RenderCompat.PipelineHandle> glHandles = new HashMap<>();
 	private int created;
 
+	//? if >=26.3 {
+	private final Map<RenderLayerInfo.PipelineKey, RenderPipeline[]> oitPipelines = new HashMap<>();
+
+	/**
+	 * The three Improved Transparency variants of a layer, in {@code OitStage} order, built as vanilla builds its
+	 * item and entity ones: the stage's snippet brings the targets, blending and depth test.
+	 *
+	 * @return null when one of them does not compile
+	 */
+	public RenderCompat.PipelineHandle[] oit(RenderLayerInfo info) {
+		RenderPipeline[] stages = oitPipelines.computeIfAbsent(info.pipelineKey(), key -> new RenderPipeline[] {
+				buildOit(key, RenderPipelines.OIT_DEPTH_BOUNDS_SNIPPET, false),
+				buildOit(key, RenderPipelines.OIT_TRANSMITTANCE_SNIPPET, false),
+				buildOit(key, RenderPipelines.OIT_ACCUMULATE_SNIPPET, true)});
+		RenderCompat.PipelineHandle[] compiled = new RenderCompat.PipelineHandle[stages.length];
+		try {
+			for (int i = 0; i < stages.length; i++) {
+				compiled[i] = handles.get(stages[i]);
+				if (compiled[i] != null) continue;
+				compiled[i] = RenderCompat.compile(stages[i]);
+				if (compiled[i] == null) return null;
+				handles.put(stages[i], compiled[i]);
+			}
+		} catch (RuntimeException e) {
+			LOGGER.error("Could not compile an Improved Transparency display pipeline", e);
+			return null;
+		}
+		return compiled;
+	}
+
+	private RenderPipeline buildOit(RenderLayerInfo.PipelineKey key, RenderPipeline.Snippet stage, boolean shaded) {
+		RenderPipeline.Builder builder = RenderPipeline.builder(stage)
+				.withLocation(Identifier.fromNamespaceAndPath("kfc-ultimate-entity-renderer", "pipeline/display_instanced_oit_" + created++))
+				.withVertexShader(SHADER)
+				.withFragmentShader(SHADER)
+				.withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
+				.withBindGroupLayout(BindGroupLayouts.FOG)
+				.withBindGroupLayout(BindGroupLayouts.LIGHTING)
+				.withBindGroupLayout(shaded ? BindGroupLayouts.SAMPLER0_SAMPLER1_SAMPLER2 : BindGroupLayouts.SAMPLER0)
+				.withVertexBinding(0, DisplayVertexFormat.VERTEX)
+				.withVertexBinding(1, DisplayVertexFormat.INSTANCE)
+				.withPrimitiveTopology(PrimitiveTopology.QUADS)
+				.withCull(key.cull());
+		defines(builder, key);
+		return builder.build();
+	}
+	//?}
+
 	/**
 	 * @return the compiled pipeline for this layer, or null when it does not compile. Compiles on the
 	 * calling thread the first time a combination is seen, so callers do this at mesh build time and
@@ -118,15 +166,7 @@ public final class DisplayPipelines {
 				.withCull(key.cull());
 		// Blend, depth test, write masks and bias are whatever the vanilla layer's pipeline says.
 		builder = RenderCompat.applyRaster(builder, key.colorTarget(), key.depth());
-
-		if (key.alphaCutout() > 0.0F) builder.withShaderDefine("ALPHA_CUTOUT", key.alphaCutout());
-		if (key.alphaCutoutAfterTint()) builder.withShaderDefine("ALPHA_CUTOUT_AFTER_TINT");
-		if (key.intensityTexture()) builder.withShaderDefine("INTENSITY_TEXTURE");
-		if (!key.textured()) builder.withShaderDefine("NO_TEXTURE");
-		if (key.cardinalLighting()) builder.withShaderDefine("CARDINAL_LIGHTING");
-		if (key.emissive()) builder.withShaderDefine("EMISSIVE");
-		if (key.noOverlay()) builder.withShaderDefine("NO_OVERLAY");
-		if (key.perFaceLighting()) builder.withShaderDefine("PER_FACE_LIGHTING");
+		defines(builder, key);
 		//? if <26.1 {
 		/*// Before 26.1 the entity shader reads the lightmap with texelFetch(UV2 / 16), not sample_lightmap.
 		builder.withShaderDefine("OLD_LIGHTMAP");
@@ -136,6 +176,19 @@ public final class DisplayPipelines {
 		/*return null;
 		*///?}
 	}
+
+	//? if >=1.21.6 {
+	private static void defines(RenderPipeline.Builder builder, RenderLayerInfo.PipelineKey key) {
+		if (key.alphaCutout() > 0.0F) builder.withShaderDefine("ALPHA_CUTOUT", key.alphaCutout());
+		if (key.alphaCutoutAfterTint()) builder.withShaderDefine("ALPHA_CUTOUT_AFTER_TINT");
+		if (key.intensityTexture()) builder.withShaderDefine("INTENSITY_TEXTURE");
+		if (!key.textured()) builder.withShaderDefine("NO_TEXTURE");
+		if (key.cardinalLighting()) builder.withShaderDefine("CARDINAL_LIGHTING");
+		if (key.emissive()) builder.withShaderDefine("EMISSIVE");
+		if (key.noOverlay()) builder.withShaderDefine("NO_OVERLAY");
+		if (key.perFaceLighting()) builder.withShaderDefine("PER_FACE_LIGHTING");
+	}
+	//?}
 
 	/**
 	 * A resource reload recompiles the device's pipelines and deletes the old ones, so the handles kept from

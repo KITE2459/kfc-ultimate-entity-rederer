@@ -85,6 +85,10 @@ public final class DisplayMesh {
 		final int quadCount;
 		/** Compiled once at build time; the mesh is dropped on every reload, so it cannot go stale. */
 		final RenderCompat.PipelineHandle pipeline;
+		/** Half-transparent: its instances are drawn farthest first, after vanilla's translucent features. */
+		boolean sorted;
+		/** For a sorted layer, the pipelines it is drawn with under Improved Transparency. */
+		RenderCompat.PipelineHandle[] oit;
 		ByteBuffer staging;
 		InstancedMesh mesh;
 
@@ -100,10 +104,6 @@ public final class DisplayMesh {
 	@FunctionalInterface
 	public interface LayerFilter {
 		boolean keep(RenderLayerInfo info);
-	}
-
-	public static DisplayMesh from(CapturedBlockModel captured) {
-		return from(captured, null);
 	}
 
 	/** Why the last {@link #from} returned an unsupported mesh; read straight after, render thread only. */
@@ -150,14 +150,9 @@ public final class DisplayMesh {
 			}
 
 			// Half-transparent pixels need vanilla's sorting. Text keeps its own blended path.
-			if (info.get().blends() && info.get().hasTexture() && !info.get().isTextLayer()
+			boolean translucent = info.get().blends() && info.get().hasTexture() && !info.get().isTextLayer()
 					&& !DroConfig.get().instancing.translucentTextures
-					&& AnimatedSpriteScan.translucent(info.get(), captured.floatData(index), vertexCount)) {
-				failure = "translucent texture: " + info.get().textureId();
-				supported = false;
-				break;
-			}
-
+					&& AnimatedSpriteScan.translucent(info.get(), captured.floatData(index), vertexCount);
 			// An animated sprite keeps a fixed place in the atlas - the animation swaps the pixels
 			// there - so the baked UVs stay right and only the sprite's own ticking has to be kept
 			// alive. Collect them and instance the mesh anyway.
@@ -172,11 +167,26 @@ public final class DisplayMesh {
 			}
 			for (TextureAtlasSprite sprite : found) sprites.add(sprite);
 
-			layers.add(new Layer(
+			RenderCompat.PipelineHandle[] oit = null;
+			//? if >=26.3 {
+			if (translucent) {
+				oit = DisplayPipelines.INSTANCE.oit(info.get());
+				if (oit == null) {
+					failure = "pipeline did not compile: " + captured.layer(index);
+					supported = false;
+					break;
+				}
+			}
+			//?}
+
+			Layer layer = new Layer(
 					info.get(),
 					interleave(captured.floatData(index), captured.intData(index), vertexCount),
 					vertexCount >> 2,
-					compiled));
+					compiled);
+			layer.sorted = translucent;
+			layer.oit = oit;
+			layers.add(layer);
 		}
 
 		if (!supported) {
@@ -258,6 +268,14 @@ public final class DisplayMesh {
 
 	public RenderLayerInfo layerInfo(int index) {
 		return layers.get(index).info;
+	}
+
+	public boolean layerSorted(int index) {
+		return layers.get(index).sorted;
+	}
+
+	public RenderCompat.PipelineHandle[] layerOitPipelines(int index) {
+		return layers.get(index).oit;
 	}
 
 	public RenderCompat.PipelineHandle layerPipeline(int index) {

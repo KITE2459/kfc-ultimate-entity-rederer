@@ -117,8 +117,8 @@ public final class DroConfig {
 		public boolean untexturedLayers = true;
 
 		/**
-		 * Instances textures with half-transparent pixels too. Faster for scenes full of stained glass or ice,
-		 * but instances are not sorted, so overlapping ones and water or glass behind them can look wrong.
+		 * Instances textures with half-transparent pixels without sorting them. Off: they are drawn sorted by
+		 * distance (see SortedDraws).
 		 */
 		public boolean translucentTextures = false;
 
