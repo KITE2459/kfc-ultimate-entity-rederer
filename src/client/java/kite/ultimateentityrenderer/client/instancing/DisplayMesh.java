@@ -153,7 +153,7 @@ public final class DisplayMesh {
 
 			// Half-transparent pixels need vanilla's sorting. Text keeps its own blended path.
 			// Before 26.3 a glint is a pass of its own, which only lands where its depth matches.
-			boolean glintPass = info.get().glint() != null && info.get().glint().texture() == null;
+			boolean glintPass = info.get().separateGlint();
 			boolean translucent = info.get().blends() && info.get().hasTexture() && !info.get().isTextLayer()
 					&& !DroConfig.get().instancing.translucentTextures
 					&& !glintPass

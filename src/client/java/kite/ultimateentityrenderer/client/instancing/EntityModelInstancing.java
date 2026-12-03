@@ -42,11 +42,11 @@ public final class EntityModelInstancing {
 	private static final Logger LOGGER = LoggerFactory.getLogger("kfc-ultimate-entity-renderer/entities");
 
 	/** One model drawn with one render type and UV mapping: its part tree, each part holding its mesh. */
-	private record Plan(ModelTree.Node root) {
+	private record Plan(ModelTree.Node root, boolean sorted) {
 	}
 
 	/** Remembered "do not instance this", for a model whose layers the shader cannot describe. */
-	private static final Plan REFUSED = new Plan(null);
+	private static final Plan REFUSED = new Plan(null, false);
 
 	/**
 	 * Model, then render type, then UV mapping, each by identity - nested maps rather than one keyed on a
@@ -98,6 +98,16 @@ public final class EntityModelInstancing {
 	 */
 	public static boolean glintPassFollows;
 
+	/** Set while armour is submitted whose one layer is followed by its glint: both are instanced, or neither. */
+	public static boolean armorGlint;
+	private static boolean glintBaseInstanced;
+
+	public static void endArmor() {
+		glintPassFollows = false;
+		armorGlint = false;
+		glintBaseInstanced = false;
+	}
+
 	/** Called when the meshes the plans point at are closed. */
 	public static void clear() {
 		PLANS.clear();
@@ -148,10 +158,24 @@ public final class EntityModelInstancing {
 			cache.countSkip("model: glint pass follows");
 			return false;
 		}
+		// The glint lands only on depth our own base wrote.
+		boolean glint = renderType == RenderCompat.armorGlintPass();
+		if (glint && !glintBaseInstanced) {
+			cache.countSkip("model: glint over a vanilla model");
+			return false;
+		}
 		try {
 			// A model faded by its tint (a see-through teammate, a ghost) is drawn sorted.
 			Plan plan = plan(model, renderType, uvMapping, manager, (tintedColor >>> 24) != 0xFF);
 			if (plan == null || plan == REFUSED) return false;
+			if (armorGlint && !glint) {
+				// Not until the glint can follow, and never under a base that is sorted after it.
+				Plan over = plan(model, RenderCompat.armorGlintPass(), null, manager, false);
+				if (over == null || over == REFUSED || plan.sorted()) {
+					cache.countSkip("model: glint cannot follow");
+					return false;
+				}
+			}
 
 			((Model<Object>) model).setupAnim(state);
 
@@ -168,6 +192,7 @@ public final class EntityModelInstancing {
 			return false;
 		}
 
+		if (armorGlint && !glint) glintBaseInstanced = true;
 		DroStats.entityModelInstanced();
 		return true;
 	}
@@ -186,6 +211,7 @@ public final class EntityModelInstancing {
 
 		DisplayMeshCache cache = manager.cache();
 		Map<ModelPart, DisplayMesh> meshes = new IdentityHashMap<>();
+		boolean sorted = false;
 
 		for (ModelPart part : model.allParts()) {
 			if (part.isEmpty()) continue;
@@ -207,7 +233,8 @@ public final class EntityModelInstancing {
 			}
 
 			for (int layer = 0; layer < mesh.layerCount(); layer++) {
-				if (!mesh.layerInfo(layer).isPlainEntityLayer()) {
+				sorted |= mesh.layerSorted(layer);
+				if (!mesh.layerInfo(layer).separateGlint() && !mesh.layerInfo(layer).isPlainEntityLayer()) {
 					cache.countSkip(
 							"model: layer needs more than the plain entity shader", mesh.layerInfo(layer).describePipeline());
 					byMapping.put(planKey, REFUSED);
@@ -220,7 +247,7 @@ public final class EntityModelInstancing {
 		Plan plan = new Plan(ModelTree.build(
 				model.root(),
 				part -> ((ModelPartAccessor) (Object) part).dro$children().values(),
-				meshes::get));
+				meshes::get), sorted);
 		byMapping.put(planKey, plan);
 		return plan;
 	}

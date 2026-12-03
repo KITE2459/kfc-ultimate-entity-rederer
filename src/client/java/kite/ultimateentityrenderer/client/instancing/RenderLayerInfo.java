@@ -148,9 +148,11 @@ public record RenderLayerInfo(
 		Glint glint = null;
 		//? if >=1.21.9 && <26.3 {
 		/*if (shaderPath(pipeline, true).equals("core/glint")) {
-			// Only an item's own second pass. Other glint passes lie over geometry that stays vanilla.
-			if (layer != RenderCompat.glintPass()) return Optional.empty();
+			// Only an item's or armour's own second pass. Others lie over geometry that stays vanilla.
+			if (layer != RenderCompat.glintPass() && layer != RenderCompat.armorGlintPass()) return Optional.empty();
 			glint = new Glint(layer, () -> RenderCompat.glintMatrix(layer), null);
+			// loaded now: with everything glinting instanced vanilla never loads it, and the draw is too late to upload
+			if (texture != null) net.minecraft.client.Minecraft.getInstance().getTextureManager().getTexture(texture);
 		}
 		*///?}
 		//? if >=26.3 {
@@ -346,6 +348,11 @@ public record RenderLayerInfo(
 			"core/rendertype_entity_translucent_cull",
 			"core/rendertype_entity_no_outline",
 			"core/rendertype_armor_cutout_no_cull"};
+
+	/** A glint that is a pass of its own over the geometry (before 26.3), not part of the layer's shader. */
+	public boolean separateGlint() {
+		return glint != null && glint.texture() == null;
+	}
 
 	/**
 	 * Whether this layer is vanilla's entity shader using only switches the instanced shader reproduces:

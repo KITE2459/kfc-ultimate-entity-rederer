@@ -351,10 +351,18 @@ public final class RenderCompat {
 	public static net.minecraft.client.renderer.rendertype.RenderType glintPass() {
 		return null;
 	}
+
+	public static net.minecraft.client.renderer.rendertype.RenderType armorGlintPass() {
+		return null;
+	}
 	//?}
 	//? if >=26.2 && <26.3 {
 	/*public static net.minecraft.client.renderer.rendertype.RenderType glintPass() {
 		return net.minecraft.client.renderer.rendertype.RenderTypes.glint();
+	}
+
+	public static net.minecraft.client.renderer.rendertype.RenderType armorGlintPass() {
+		return net.minecraft.client.renderer.rendertype.RenderTypes.armorEntityGlint();
 	}
 
 	static org.joml.Matrix4f glintMatrix(net.minecraft.client.renderer.rendertype.RenderType layer) {
@@ -367,6 +375,10 @@ public final class RenderCompat {
 		return net.minecraft.client.renderer.rendertype.RenderTypes.glint();
 	}
 
+	public static net.minecraft.client.renderer.rendertype.RenderType armorGlintPass() {
+		return net.minecraft.client.renderer.rendertype.RenderTypes.armorEntityGlint();
+	}
+
 	static org.joml.Matrix4f glintMatrix(net.minecraft.client.renderer.rendertype.RenderType layer) {
 		return ((kite.ultimateentityrenderer.client.mixin.RenderSetupAccessor) (Object)
 				((kite.ultimateentityrenderer.client.mixin.RenderTypeAccessor) (Object) layer).dro$setup()).dro$textureTransform().getMatrix();
@@ -375,6 +387,10 @@ public final class RenderCompat {
 	//? if >=1.21.9 && <1.21.11 {
 	/*public static net.minecraft.client.renderer.RenderType glintPass() {
 		return net.minecraft.client.renderer.RenderType.glint();
+	}
+
+	public static net.minecraft.client.renderer.RenderType armorGlintPass() {
+		return net.minecraft.client.renderer.RenderType.armorEntityGlint();
 	}
 
 	// No transform object to ask: the layer's own setup writes the matrix, and is undone at once.
