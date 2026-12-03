@@ -1,7 +1,8 @@
 package kite.ultimateentityrenderer.client.mixin;
 
 //? if >=1.21.2 && <1.21.9 {
-/*import kite.ultimateentityrenderer.client.instancing.DisplayInstancing;
+/*import kite.ultimateentityrenderer.client.instancing.DeferredNameTags;
+import kite.ultimateentityrenderer.client.instancing.DisplayInstancing;
 import kite.ultimateentityrenderer.client.instancing.RenderCompat;
 import net.minecraft.client.renderer.LevelRenderer;
 import org.spongepowered.asm.mixin.Mixin;
@@ -30,11 +31,13 @@ public abstract class LevelRendererImmediateMixin {
 			at = @At("TAIL"))
 	private void dro$drawInstances(CallbackInfo ci) {
 		RenderCompat.drawOnMainTarget();
+		DeferredNameTags.flush();
 	}
 }
 *///?}
 //? if >=1.21 && <1.21.2 {
-/*import kite.ultimateentityrenderer.client.instancing.DisplayInstancing;
+/*import kite.ultimateentityrenderer.client.instancing.DeferredNameTags;
+import kite.ultimateentityrenderer.client.instancing.DisplayInstancing;
 import kite.ultimateentityrenderer.client.instancing.RenderCompat;
 import net.minecraft.client.renderer.LevelRenderer;
 import org.spongepowered.asm.mixin.Mixin;
@@ -61,6 +64,7 @@ public abstract class LevelRendererImmediateMixin {
 			at = @At(value = "CONSTANT", args = "stringValue=blockentities"))
 	private void dro$drawInstances(CallbackInfo ci) {
 		RenderCompat.drawOnMainTarget();
+		DeferredNameTags.flush();
 	}
 }
 *///?}
