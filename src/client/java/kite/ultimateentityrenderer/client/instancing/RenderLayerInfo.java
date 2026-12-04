@@ -103,6 +103,8 @@ public record RenderLayerInfo(
 
 	private static final String SAMPLER0 = "Sampler0";
 
+	private static final Set<String> GLINT_SHADERS = Set.of("core/glint", "core/rendertype_glint", "core/rendertype_armor_entity_glint");
+
 	public static Optional<RenderLayerInfo> resolve(RenderType layer) {
 		return resolve(layer, false);
 	}
@@ -154,7 +156,8 @@ public record RenderLayerInfo(
 
 		Glint glint = null;
 		//? if <26.3 {
-		/*if (shaderPath(pipeline, true).equals("core/glint") || shaderPath(pipeline, true).equals("core/rendertype_glint")) {
+		/*// core/glint; named per layer on 1.21.4 and older
+		if (GLINT_SHADERS.contains(shaderPath(pipeline, true))) {
 			// Only an item's or armour's own second pass. Others lie over geometry that stays vanilla.
 			if (layer != RenderCompat.glintPass() && layer != RenderCompat.armorGlintPass()) return Optional.empty();
 			glint = new Glint(layer, () -> RenderCompat.textureMatrix(layer), null);

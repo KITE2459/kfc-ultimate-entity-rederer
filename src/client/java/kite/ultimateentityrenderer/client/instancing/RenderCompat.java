@@ -301,6 +301,15 @@ public final class RenderCompat {
 	private static Object plainTransforms;
 	private static Object boundTransforms;
 
+	/** Up to 1.21.4 vanilla draws an armour trim at once, before our instances, which would then cover it. */
+	static boolean trimBeforeInstances() {
+		//? if >=1.21.5 {
+		return false;
+		//?} else {
+		/*return true;
+		*///?}
+	}
+
 	static void forgetGlint() {
 		GLINT_TRANSFORMS.clear();
 	}
