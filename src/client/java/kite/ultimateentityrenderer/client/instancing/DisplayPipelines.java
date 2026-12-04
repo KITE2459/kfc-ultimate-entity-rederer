@@ -174,10 +174,10 @@ public final class DisplayPipelines {
 		//?} else if >=26.2 {
 		/*// The base snippet already binds Globals here.
 		if (key.glint()) builder.withShaderDefine("GLINT_PASS");
-		*///?} else if >=1.21.9 {
+		*///?} else if >=1.21.6 {
 		/*if (key.glint()) builder.withUniform("Globals", UniformType.UNIFORM_BUFFER).withShaderDefine("GLINT_PASS");
 		*///?}
-		//? if >=1.21.9 && <1.21.11 {
+		//? if >=1.21.6 && <1.21.11 {
 		/*// Globals had no camera position before 1.21.11.
 		if (key.glint()) builder.withShaderDefine("OLD_GLOBALS");
 		*///?}

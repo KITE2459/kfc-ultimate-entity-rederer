@@ -153,8 +153,8 @@ public record RenderLayerInfo(
 		if (scroll && depth != null && hasFlag(pipeline, "EMISSIVE")) depth = RenderCompat.noDepthWrite(depth);
 
 		Glint glint = null;
-		//? if >=1.21.9 && <26.3 {
-		/*if (shaderPath(pipeline, true).equals("core/glint")) {
+		//? if <26.3 {
+		/*if (shaderPath(pipeline, true).equals("core/glint") || shaderPath(pipeline, true).equals("core/rendertype_glint")) {
 			// Only an item's or armour's own second pass. Others lie over geometry that stays vanilla.
 			if (layer != RenderCompat.glintPass() && layer != RenderCompat.armorGlintPass()) return Optional.empty();
 			glint = new Glint(layer, () -> RenderCompat.textureMatrix(layer), null);

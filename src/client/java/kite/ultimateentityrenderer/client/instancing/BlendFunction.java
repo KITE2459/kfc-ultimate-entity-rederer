@@ -9,5 +9,7 @@ public record BlendFunction(int sourceColor, int destColor, int sourceAlpha, int
 
 	public static final BlendFunction TRANSLUCENT = new BlendFunction(SRC_ALPHA, ONE_MINUS_SRC_ALPHA, ONE, ONE_MINUS_SRC_ALPHA);
 	public static final BlendFunction ADDITIVE = new BlendFunction(SRC_ALPHA, ONE, SRC_ALPHA, ONE);
+	// source colour added to the destination, whose alpha is kept
+	public static final BlendFunction GLINT = new BlendFunction(0x300, ONE, 0, ONE);
 }
 *///?}

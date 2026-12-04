@@ -58,7 +58,7 @@
 모든 버전을 게임 안에서 인스턴싱을 켜고 끈 상태로 스크린샷을 찍어 **픽셀 단위로 비교**했습니다. 다른 부분은 두 장을 찍는 사이에 움직이는 것(회전하는 아이템, 팔 흔들림)뿐이었습니다.
 
 이 모드가 정확히 재현하지 못하는 것은 **바닐라가 대신 그립니다**. 그래서 사라지거나 다르게 보이는 것은 없습니다. 다음은 항상 바닐라가 그립니다.
-- 인챈트 반짝임 일부(1.21.9 이상의 아이템과 갑옷 반짝임은 대부분 이 모드가 그립니다)
+- 인챈트 반짝임 일부(아이템 반짝임은 대부분, 갑옷 반짝임은 1.21.9 이상에서 대부분 이 모드가 그립니다)
 - 발광 외곽선(분광 화살, 발광 효과)
 - 1.21.8 이하의 에너지 소용돌이 레이어(충전된 크리퍼, 브리즈 바람)
 - 엔더 드래곤 사망 시 사라지는 효과
@@ -178,7 +178,7 @@ The test scene had about 4,900 display entities and 200 mobs, at 1280×720. Each
 Every version was checked in-game by taking screenshots with instancing on and off and comparing them **pixel by pixel**. The only differences were things that move between captures, such as spinning items and arm sway.
 
 Anything the mod cannot reproduce exactly is **drawn by vanilla instead**, so nothing disappears or looks wrong. These are always drawn by vanilla:
-- Some enchantment glint (on 1.21.9 and newer the mod draws most item and armour glint itself)
+- Some enchantment glint (the mod draws most item glint itself, and most armour glint on 1.21.9 and newer)
 - Glowing outline (Spectral Arrow / Glowing effect)
 - Energy swirl layers (charged creeper, breeze wind) on 1.21.8 and older
 - The ender dragon's death dissolve

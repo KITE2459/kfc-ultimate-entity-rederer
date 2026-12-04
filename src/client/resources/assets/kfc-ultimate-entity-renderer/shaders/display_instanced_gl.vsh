@@ -29,6 +29,12 @@ uniform float ViewScale;
 uniform int FogShape;
 uniform vec3 Light0_Direction;
 uniform vec3 Light1_Direction;
+#ifdef GLINT_PASS
+uniform mat4 TextureMat;
+#endif
+
+// A glint pass is another program with the same transform, and draws only where its depth is equal.
+invariant gl_Position;
 
 out float vertexDistance;
 out vec4 vertexColor;
@@ -72,5 +78,9 @@ void main() {
     ivec2 uv2 = max(LightOverlay.xy, CapturedUV2);
     lightMapColor = texelFetch(Sampler2, uv2 / 16, 0);
     overlayColor = texelFetch(Sampler1, LightOverlay.zw, 0);
+#ifdef GLINT_PASS
+    texCoord0 = (TextureMat * vec4(UV0, 0.0, 1.0)).xy;
+#else
     texCoord0 = UV0;
+#endif
 }

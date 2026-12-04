@@ -213,6 +213,9 @@ public final class DisplayMesh {
 			return unsupported();
 		}
 
+		// A glint pass lands only on depth its base has written, and the immediate-mode renderers ask for it first.
+		if (anyGlintPass) layers.sort(java.util.Comparator.comparing(layer -> layer.info.separateGlint()));
+
 		return new DisplayMesh(layers, true, sprites.toArray(NO_SPRITES));
 	}
 

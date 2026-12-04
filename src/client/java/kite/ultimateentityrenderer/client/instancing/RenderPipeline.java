@@ -51,7 +51,9 @@ public final class RenderPipeline {
 		String path = program.path();
 		ResourceLocation id = ResourceLocation.withDefaultNamespace(path);
 
-		if (!"default_texturing".equals(state.dro$texturingState().toString())) {
+		// The two glint layers that are reproduced scroll their texture; RenderLayerInfo takes the matrix from them.
+		boolean glint = layer == RenderCompat.glintPass() || layer == RenderCompat.armorGlintPass();
+		if (!glint && !"default_texturing".equals(state.dro$texturingState().toString())) {
 			throw new IllegalStateException("texturing state " + state.dro$texturingState());
 		}
 		float biasScale = 0.0F;
@@ -71,6 +73,7 @@ public final class RenderPipeline {
 
 		Optional<BlendFunction> blend = switch (state.dro$transparencyState().toString()) {
 			case "no_transparency" -> Optional.empty();
+			case "glint_transparency" -> Optional.of(BlendFunction.GLINT);
 			case "translucent_transparency" -> Optional.of(BlendFunction.TRANSLUCENT);
 			case "additive_transparency", "lightning_transparency" -> Optional.of(BlendFunction.ADDITIVE);
 			default -> throw new IllegalStateException("transparency " + state.dro$transparencyState());

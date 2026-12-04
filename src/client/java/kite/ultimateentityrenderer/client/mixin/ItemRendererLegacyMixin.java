@@ -70,10 +70,9 @@ public abstract class ItemRendererLegacyMixin {
 			DisplayInstancing.manager().cache().countSkip("item entity: glowing");
 			return;
 		}
-		// ponytail: no animated flag here, so the items whose models read the world are listed by name. A glint
-		// is its own layer with a texture matrix, which is not reproduced.
-		if (stack.isEmpty() || stack.hasFoil() || stack.is(Items.CLOCK) || stack.is(Items.COMPASS) || stack.is(Items.RECOVERY_COMPASS)) {
-			DisplayInstancing.manager().cache().countSkip("item entity: glint or animated");
+		// ponytail: no animated flag here, so the items whose models read the world are listed by name.
+		if (stack.isEmpty() || stack.is(Items.CLOCK) || stack.is(Items.COMPASS) || stack.is(Items.RECOVERY_COMPASS)) {
+			DisplayInstancing.manager().cache().countSkip("item entity: animated");
 			return;
 		}
 

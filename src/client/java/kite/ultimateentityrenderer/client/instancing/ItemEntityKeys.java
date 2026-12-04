@@ -21,18 +21,16 @@ public final class ItemEntityKeys {
 	//? if >=1.21.6 {
 	/**
 	 * Whether this state's model changes by itself, so a baked mesh would freeze it. Vanilla also calls every
-	 * glinting item animated; from 1.21.9 the instanced draw scrolls that glint, so there it does not count.
+	 * glinting item animated; the instanced draw scrolls that glint, so it does not count.
 	 */
 	public static boolean animated(ItemStackRenderState item) {
 		if (!item.isAnimated()) return false;
-		//? if >=1.21.9 {
 		var access = (kite.ultimateentityrenderer.client.mixin.ItemStackRenderStateAccessor) (Object) item;
 		Object[] layers = access.dro$layers();
 		for (int i = 0; i < access.dro$activeLayerCount(); i++) {
 			var layer = (kite.ultimateentityrenderer.client.mixin.LayerRenderStateAccessor) layers[i];
 			if (layer.dro$foilType() != ItemStackRenderState.FoilType.NONE) return false;
 		}
-		//?}
 		return true;
 	}
 	//?}
@@ -43,7 +41,7 @@ public final class ItemEntityKeys {
 		DisplayMeshKey key = item.isEmpty() || animated(item) ? null : DisplayMeshKey.Item.of(stack, context, item);
 		//?} else {
 		/*// ponytail: no animated flag before 1.21.6, so the items whose models read the world are listed.
-		DisplayMeshKey key = item.isEmpty() || stack.hasFoil() || stack.is(net.minecraft.world.item.Items.CLOCK)
+		DisplayMeshKey key = item.isEmpty() || stack.is(net.minecraft.world.item.Items.CLOCK)
 				|| stack.is(net.minecraft.world.item.Items.COMPASS) || stack.is(net.minecraft.world.item.Items.RECOVERY_COMPASS)
 				? null
 				: DisplayMeshKey.Item.of(stack, context);

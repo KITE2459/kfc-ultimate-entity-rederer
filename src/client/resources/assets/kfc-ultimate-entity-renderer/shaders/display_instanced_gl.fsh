@@ -7,6 +7,9 @@ uniform sampler2D Sampler0;
 uniform float FogStart;
 uniform float FogEnd;
 uniform vec4 FogColor;
+#ifdef GLINT_PASS
+uniform float GlintAlpha;
+#endif
 
 in float vertexDistance;
 in vec4 vertexColor;
@@ -26,6 +29,16 @@ vec4 linear_fog(vec4 inColor, float dist, float fogStart, float fogEnd, vec4 fog
 }
 
 void main() {
+#ifdef GLINT_PASS
+    // Vanilla's rendertype_glint: the scrolling texture, faded by fog and the glint strength option.
+    vec4 glint = texture(Sampler0, texCoord0);
+    if (glint.a < 0.1) {
+        discard;
+    }
+    float fade = vertexDistance <= FogStart ? 1.0 : 1.0 - smoothstep(FogStart, FogEnd, min(vertexDistance, FogEnd));
+    fragColor = vec4(glint.rgb * (fade * GlintAlpha), glint.a);
+    return;
+#endif
 #if defined(NO_TEXTURE)
     vec4 color = vec4(1.0);
 #elif defined(INTENSITY_TEXTURE)

@@ -173,6 +173,8 @@ public final class GlBackend {
 		final int light0Loc;
 		final int light1Loc;
 		final int viewScaleLoc;
+		final int textureMatLoc;
+		final int glintAlphaLoc;
 		int stamp = -1;
 
 		Program(int id) {
@@ -186,6 +188,8 @@ public final class GlBackend {
 			light0Loc = GL20.glGetUniformLocation(id, "Light0_Direction");
 			light1Loc = GL20.glGetUniformLocation(id, "Light1_Direction");
 			viewScaleLoc = GL20.glGetUniformLocation(id, "ViewScale");
+			textureMatLoc = GL20.glGetUniformLocation(id, "TextureMat");
+			glintAlphaLoc = GL20.glGetUniformLocation(id, "GlintAlpha");
 		}
 
 		// The program must be current.
@@ -201,6 +205,16 @@ public final class GlBackend {
 			GL20.glUniform4f(fogColorLoc, fogRed, fogGreen, fogBlue, fogAlpha);
 			GL20.glUniform3f(light0Loc, light0.x, light0.y, light0.z);
 			GL20.glUniform3f(light1Loc, light1.x, light1.y, light1.z);
+			GL20.glUniform1f(glintAlphaLoc, RenderSystem.getShaderGlintAlpha());
+		}
+	}
+
+	private static Program bound;
+
+	// The scrolling texture matrix of the glint layer whose pipeline was bound last.
+	static void textureMatrix(Matrix4f matrix) {
+		try (MemoryStack stack = MemoryStack.stackPush()) {
+			GL20.glUniformMatrix4fv(bound.textureMatLoc, false, matrix.get(stack.mallocFloat(16)));
 		}
 	}
 
@@ -294,6 +308,7 @@ public final class GlBackend {
 
 		public void bind() {
 			GlApi._glUseProgram(program.id);
+			bound = program;
 			if (program.stamp != frame) {
 				program.sendFrameUniforms();
 				program.stamp = frame;
@@ -337,6 +352,7 @@ public final class GlBackend {
 		if (key.emissive()) defines.append("#define EMISSIVE\n");
 		if (key.noOverlay()) defines.append("#define NO_OVERLAY\n");
 		if (key.perFaceLighting()) defines.append("#define PER_FACE_LIGHTING\n");
+		if (key.glint()) defines.append("#define GLINT_PASS\n");
 		Program program = programFor(defines.toString());
 		return program == null ? null : new Handle(program, key);
 	}
