@@ -91,7 +91,7 @@ public final class IntegrityCheck {
 		int count = 0;
 		for (int i = 0; i < pipelines.length; i++) {
 			if (skipped[i]) continue;
-			keys[count++] = DrawOrder.key(phases[i], pipelineIds.idOf(pipelines[i]), textureIds.idOf(textures[i]), i);
+			keys[count++] = DrawOrder.key(phases[i], 0, pipelineIds.idOf(pipelines[i]), textureIds.idOf(textures[i]), i);
 		}
 		DrawOrder.sort(keys, count);
 		int[] order = new int[count];
@@ -100,6 +100,9 @@ public final class IntegrityCheck {
 	}
 
 	private static void drawOrder(Random random) {
+		// A later submit order is drawn later, however its pipeline and texture are numbered.
+		check(DrawOrder.key(DrawOrder.PHASE_OPAQUE, 0, 900, 900, 9) < DrawOrder.key(DrawOrder.PHASE_OPAQUE, 1, 0, 0, 0), "layer order");
+		check(DrawOrder.key(DrawOrder.PHASE_OPAQUE, 7, 0, 0, 0) < DrawOrder.key(DrawOrder.PHASE_BLENDED, 0, 0, 0, 0), "phase first");
 		// Reused across cases on purpose, as the manager reuses them across frames.
 		DrawOrder.Ids pipelineIds = new DrawOrder.Ids();
 		DrawOrder.Ids textureIds = new DrawOrder.Ids();

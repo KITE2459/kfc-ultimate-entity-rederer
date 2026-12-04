@@ -3,6 +3,7 @@ package kite.ultimateentityrenderer.client.mixin;
 //? if >=1.21.9 {
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import kite.ultimateentityrenderer.client.duck.DroOrderedSubmits;
 import kite.ultimateentityrenderer.client.instancing.EntityModelInstancing;
 import net.minecraft.client.model.Model;
 import net.minecraft.client.renderer.SubmitNodeCollection;
@@ -15,6 +16,7 @@ import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.texture.UvMapping;
 //?}
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -25,7 +27,15 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * the call goes on untouched.
  */
 @Mixin(SubmitNodeCollection.class)
-public abstract class SubmitNodeCollectionModelMixin {
+public abstract class SubmitNodeCollectionModelMixin implements DroOrderedSubmits {
+
+	@Unique
+	private int dro$order;
+
+	@Override
+	public void dro$setOrder(int order) {
+		dro$order = order;
+	}
 
 	//? if >=26.3 {
 	@Inject(
@@ -48,6 +58,7 @@ public abstract class SubmitNodeCollectionModelMixin {
 			at = @At("HEAD"),
 			cancellable = true)
 	*///?}
+	@SuppressWarnings("unchecked")
 	private void dro$instanceModel(
 			Model<?> model,
 			Object state,
@@ -69,8 +80,20 @@ public abstract class SubmitNodeCollectionModelMixin {
 		if (crumblingOverlay != null) return;
 		*///?}
 		if (EntityModelInstancing.tryInstance(
-				model, state, poseStack, renderType, lightCoords, overlayCoords, tintedColor, uvMapping, outlineColor)) {
+				model, state, poseStack, renderType, lightCoords, overlayCoords, tintedColor, uvMapping, outlineColor,
+				dro$order)) {
 			ci.cancel();
+			// A glowing model: the body is ours, the outline vanilla's. From 26.2 a submit of an outline type
+			// writes the outline and nothing else. Earlier versions never get here with an outline colour.
+			RenderType outline = outlineColor == 0 ? null : renderType.outline().orElse(null);
+			if (outline == null) return;
+			//? if >=26.3 {
+			((SubmitNodeCollection) (Object) this).submitModel((Model<Object>) model, state, poseStack, outline,
+					lightCoords, overlayCoords, tintedColor, uvMapping, outlineColor);
+			//?} else if >=26.2 {
+			/*((SubmitNodeCollection) (Object) this).submitModel((Model<Object>) model, state, poseStack, outline,
+					lightCoords, overlayCoords, tintedColor, uvMapping, outlineColor, null);
+			*///?}
 		}
 	}
 }

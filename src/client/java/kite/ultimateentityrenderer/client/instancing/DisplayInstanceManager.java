@@ -83,6 +83,8 @@ public final class DisplayInstanceManager {
 
 	private boolean collecting;
 	private int instancesThisFrame;
+	/** The submit order of the model being recorded; opaque draws of a lower order are issued first. */
+	int layerOrder;
 
 	private long beginFrameCalls;
 	private long drawAllCalls;
@@ -304,7 +306,9 @@ public final class DisplayInstanceManager {
 			// The draw list is keyed on the pooled mesh, not on the display: several displays can be
 			// writing into the same one, and it must be drawn exactly once however many do.
 			InstancedMesh shared = mesh.instancedMesh(layer);
-			if (shared != null && shared.markActive()) {
+			boolean first = shared != null && shared.markActive();
+			if (first || layerOrder > shared.layerOrder) shared.layerOrder = layerOrder;
+			if (first) {
 				if (drawItemCount == drawItems.size()) drawItems.add(new DrawItem());
 				DrawItem item = drawItems.get(drawItemCount++);
 				item.info = info;
@@ -567,7 +571,7 @@ public final class DisplayInstanceManager {
 			readySamplers[i] = sampler;
 
 			drawKeys[drawCount++] = DrawOrder.key(
-					phaseOf(info), pipelineIds.idOf(ready[i].pipeline), textureIds.idOf(view), i);
+					phaseOf(info), ready[i].mesh.layerOrder, pipelineIds.idOf(ready[i].pipeline), textureIds.idOf(view), i);
 		}
 		DrawOrder.sort(drawKeys, drawCount);
 

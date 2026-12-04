@@ -20,6 +20,7 @@ import java.nio.ByteBuffer;
  * to grow, orphan or keep alive.
  */
 public final class InstancedMesh {
+	int layerOrder;
 	private final GpuBuffer vertexBuffer;
 	private final int indexCount;
 
@@ -117,6 +118,7 @@ import java.nio.ByteBuffer;
 // 1.21.5: one uploaded mesh as a VAO of its own (static vertex buffer, the shared quad indices, and an
 // instance buffer rewritten every frame), drawn with glDrawElementsInstanced. See GlBackend.
 public final class InstancedMesh {
+	int layerOrder;
 	private final int vao;
 	private final int vertexBuffer;
 	private final int instanceBuffer;

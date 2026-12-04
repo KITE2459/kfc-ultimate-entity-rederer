@@ -105,7 +105,7 @@ public final class EntityModelInstancing {
 	 */
 	public static boolean glintPassFollows;
 
-	/** Set while armour is submitted whose one layer is followed by its glint: both are instanced, or neither. */
+	/** Set while armour is submitted whose first layer is followed by a glint pass: both are instanced, or neither. */
 	public static boolean armorGlint;
 	private static boolean glintBaseInstanced;
 
@@ -135,7 +135,8 @@ public final class EntityModelInstancing {
 			int overlayCoords,
 			int tintedColor,
 			Object uvMapping,
-			int outlineColor) {
+			int outlineColor,
+			int order) {
 		if (!inEntity || failed) return false;
 
 		DisplayInstanceManager manager = DisplayInstancing.manager();
@@ -149,13 +150,17 @@ public final class EntityModelInstancing {
 		//?} else {
 		/*if (renderType == RenderType.waterMask()) return false;
 		*///?}
+		// The outline-only submit a glowing model is sent back as, below: vanilla's to draw.
+		if (outlineColor != 0 && renderType.isOutline()) return false;
 		DroStats.entityModelRendered();
 
 		DisplayMeshCache cache = manager.cache();
-		if (outlineColor != 0) {
+		//? if <26.2 {
+		/*if (outlineColor != 0) {
 			cache.countSkip("model: glowing");
 			return false;
 		}
+		*///?}
 		// Blended layers are allowed when they are the plain entity shader (checked per part below), but
 		// drawn at the end of the solid pass rather than ordered by vanilla's translucency pass.
 		if (renderType.isOutline()) {
@@ -201,12 +206,15 @@ public final class EntityModelInstancing {
 			SINK.light = lightCoords;
 			SINK.overlay = overlayCoords;
 			SINK.tint = tintedColor;
+			manager.layerOrder = order;
 			ModelTree.walk(plan.root(), SCRATCH, SINK);
 		} catch (RuntimeException e) {
 			// Better to stop instancing models than to take the frame down with it.
 			failed = true;
 			LOGGER.error("Entity model instancing failed and has been switched off for this session", e);
 			return false;
+		} finally {
+			manager.layerOrder = 0;
 		}
 
 		if (armorGlint && !glint) glintBaseInstanced = true;
