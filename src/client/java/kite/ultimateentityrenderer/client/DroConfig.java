@@ -51,6 +51,12 @@ public final class DroConfig {
 	 */
 	public AnimatedTexturePolicy animatedTextures = AnimatedTexturePolicy.AUTO;
 
+	/**
+	 * 26.x: resolve a block display's model once per block state instead of for every display every frame;
+	 * see {@code BlockDisplayModelCacheMixin}.
+	 */
+	public boolean cacheBlockModels = true;
+
 	public Instancing instancing = new Instancing();
 	public Light light = new Light();
 	public Culling culling = new Culling();
