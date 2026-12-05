@@ -19,7 +19,9 @@ import kite.ultimateentityrenderer.client.cache.CapturingVertexConsumerProvider;
 import kite.ultimateentityrenderer.client.cache.LayerBuffers;
 import kite.ultimateentityrenderer.client.compat.SodiumSpriteCompat;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.renderer.SubmitNodeCollection;
 import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.feature.CustomFeatureRenderer;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import org.joml.Matrix3f;
@@ -223,6 +225,17 @@ public final class PackReplay {
 				}
 			}
 
+			// Banner patterns blend but are drawn with the solid geometry (submitModel honours the flag, custom
+			// geometry does not); drawn after it, a deferred pack lights them differently. They have a later order.
+			SubmitNodeCollection later = null;
+			for (Layer layer : display.layers) {
+				RenderType type = layer.model.layer(layer.index);
+				if (type.hasBlending() && type.forceSolidModelPhase()) {
+					if (!(collector.order(1) instanceof SubmitNodeCollection collection)) return false;
+					later = collection;
+				}
+			}
+
 			// A submit node keeps the ids that are current when it is made, and the game sets these two around the
 			// item's own submit, which we skip.
 			int blockEntity = (int) IRIS_IDS[1].invokeExact();
@@ -233,8 +246,13 @@ public final class PackReplay {
 			IRIS_SET[0].invokeExact(isItem ? display.blockEntity : 0);
 			IRIS_SET[1].invokeExact(isItem ? display.item : 0);
 			for (Layer layer : display.layers) {
-				collector.submitCustomGeometry(poseStack, layer.model.layer(layer.index),
-						(pose, consumer) -> write(layer, pose, consumer, light));
+				RenderType type = layer.model.layer(layer.index);
+				SubmitNodeCollector.CustomGeometryRenderer renderer = (pose, consumer) -> write(layer, pose, consumer, light);
+				if (type.hasBlending() && type.forceSolidModelPhase()) {
+					later.solid.submit(new CustomFeatureRenderer.Submit(poseStack.last().copy(), type, renderer));
+				} else {
+					collector.submitCustomGeometry(poseStack, type, renderer);
+				}
 			}
 			IRIS_SET[0].invokeExact(blockEntity);
 			IRIS_SET[1].invokeExact(item);

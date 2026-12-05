@@ -84,8 +84,8 @@ public final class DroConfigScreen extends OptionsSubScreen {
 		return new OptionInstance<>(
 				key,
 				OptionInstance.cachedConstantTooltip(Component.translatable(key + ".tooltip")),
-				(caption, value) -> Component.translatable(
-						"options.generic_value", caption, Component.translatable(key + "." + value.name().toLowerCase(Locale.ROOT))),
+				// The button puts the name in front of this by itself.
+				(caption, value) -> Component.translatable(key + "." + value.name().toLowerCase(Locale.ROOT)),
 				new OptionInstance.Enum<>(
 						List.of(DroConfig.AnimatedTexturePolicy.values()),
 						Codec.STRING.xmap(DroConfig.AnimatedTexturePolicy::valueOf, DroConfig.AnimatedTexturePolicy::name)),
