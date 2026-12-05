@@ -113,6 +113,12 @@ public final class DroConfig {
 		 */
 		public boolean heldItems = true;
 
+		/**
+		 * With a shader pack on (26.3, Sodium and Iris), block and item displays are drawn by the pack from
+		 * geometry kept ready instead of being rebuilt every frame; see {@code PackReplay}.
+		 */
+		public boolean shaderPacks = true;
+
 		/** Layers that draw no texture at all, such as the text background quad. */
 		public boolean untexturedLayers = true;
 

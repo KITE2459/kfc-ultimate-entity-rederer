@@ -66,6 +66,13 @@ public final class DisplayInstancing {
 		/*PartModelInstancing.beginFrame();
 		*///?}
 		if (!shaderPackActive) MANAGER.beginFrame();
+		//? if >=26.3 {
+		else PackReplay.beginFrame();
+		//?}
+	}
+
+	static boolean shaderPackActive() {
+		return shaderPackActive;
 	}
 
 	/**
@@ -126,6 +133,9 @@ public final class DisplayInstancing {
 	 * possible causes that all look identical from the outside, so name the one that applies.
 	 */
 	public static String statusText() {
+		//? if >=26.3 {
+		if (PackReplay.active()) return "shader pack: cached geometry for block/item displays (" + PackReplay.size() + ")";
+		//?}
 		if (shaderPackActive) return "off (shader pack in use)";
 		if (!allowed) return "off";
 		if (!DroConfig.get().instancingActive()) return "off (config)";
@@ -160,6 +170,9 @@ public final class DisplayInstancing {
 		DisplayPipelines.INSTANCE.forgetCompiled();
 		RenderLayerInfo.forgetShaderOverrides();
 		AnimatedSpriteScan.forgetTranslucency();
+		//? if >=26.3 {
+		PackReplay.clear();
+		//?}
 	}
 }
 //?}

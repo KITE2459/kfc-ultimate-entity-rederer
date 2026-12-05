@@ -28,6 +28,8 @@
 	"kfc-ultimate-entity-renderer.config.untexturedLayers.tooltip": "Instance layers that draw no texture, such as the text background quad.",
 	"kfc-ultimate-entity-renderer.config.defaultFontOnly": "Default font only",
 	"kfc-ultimate-entity-renderer.config.defaultFontOnly.tooltip": "Leave text in other fonts to the vanilla renderer. Unifont comes out smeared when instanced.",
+	"kfc-ultimate-entity-renderer.config.shaderPacks": "Faster displays with shaders",
+	"kfc-ultimate-entity-renderer.config.shaderPacks.tooltip": "With a shader pack on (26.3 with Sodium and Iris), keep block and item display geometry ready instead of rebuilding it every frame. Turn off if a display looks different with the pack.",
 	"kfc-ultimate-entity-renderer.config.animatedTextures": "Animated textures",
 	"kfc-ultimate-entity-renderer.config.animatedTextures.tooltip": "Auto keeps animations running where possible, Cache accepts that they may freeze, Bypass never instances anything animated.",
 	"kfc-ultimate-entity-renderer.config.animatedTextures.auto": "Auto",

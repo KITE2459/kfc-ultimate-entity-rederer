@@ -18,6 +18,9 @@ import kite.ultimateentityrenderer.client.duck.Ducks;
 import kite.ultimateentityrenderer.client.instancing.DisplayInstanceManager;
 import kite.ultimateentityrenderer.client.instancing.DisplayInstancing;
 import kite.ultimateentityrenderer.client.instancing.DisplayMeshKey;
+//? if >=26.3 {
+import kite.ultimateentityrenderer.client.instancing.PackReplay;
+//?}
 //? if >=1.21.9 {
 import net.minecraft.client.renderer.SubmitNodeCollector;
 //?} else {
@@ -102,6 +105,29 @@ public abstract class BlockDisplayInstancingMixin {
 	*///?}
 		if (dro$capturing) return;
 		DroStats.blockDisplayRendered();
+
+		//? if >=26.3 {
+		if (PackReplay.active()) {
+			DisplayMeshKey replayKey = ((DroKeyHolder) state).dro$getKey();
+			if (!DroConfig.get().instancing.blockDisplays || state.outlineColor != 0 || replayKey == null) return;
+			DisplayRenderer.BlockDisplayRenderer renderer = Ducks.cast(this);
+			boolean replayed = PackReplay.submit(replayKey, (captureStack, buffers) -> {
+				CapturingSubmitNodeCollector capture = new CapturingSubmitNodeCollector(buffers);
+				dro$capturing = true;
+				try {
+					renderer.submitInner(state, captureStack, capture, CapturedBlockModel.CAPTURE_LIGHT, progress);
+				} finally {
+					dro$capturing = false;
+				}
+				return !capture.unsupported();
+			}, collector, poseStack, lightCoords);
+			if (replayed) {
+				DroStats.blockDisplayInstanced();
+				ci.cancel();
+			}
+			return;
+		}
+		//?}
 
 		if (!DisplayInstancing.isActive()) {
 			DisplayInstancing.manager().cache().countSkip("block: instancing inactive");

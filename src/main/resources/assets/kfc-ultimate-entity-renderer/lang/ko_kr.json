@@ -28,6 +28,8 @@
 	"kfc-ultimate-entity-renderer.config.untexturedLayers.tooltip": "텍스트 배경 쿼드처럼 텍스처를 쓰지 않는 레이어를 인스턴싱합니다.",
 	"kfc-ultimate-entity-renderer.config.defaultFontOnly": "기본 폰트만",
 	"kfc-ultimate-entity-renderer.config.defaultFontOnly.tooltip": "다른 폰트의 글자는 바닐라 렌더러에 맡깁니다. 유니폰트는 인스턴싱하면 뭉개집니다.",
+	"kfc-ultimate-entity-renderer.config.shaderPacks": "셰이더에서 디스플레이 가속",
+	"kfc-ultimate-entity-renderer.config.shaderPacks.tooltip": "셰이더 팩을 켰을 때(26.3, Sodium + Iris) 블록·아이템 디스플레이의 정점을 매 프레임 다시 만들지 않고 재사용합니다. 팩을 켰을 때 디스플레이가 다르게 보이면 끄세요.",
 	"kfc-ultimate-entity-renderer.config.animatedTextures": "애니메이션 텍스처",
 	"kfc-ultimate-entity-renderer.config.animatedTextures.tooltip": "자동은 가능하면 애니메이션을 유지하고, 캐시는 멈출 수 있음을 감수하며, 우회는 움직이는 것을 인스턴싱하지 않습니다.",
 	"kfc-ultimate-entity-renderer.config.animatedTextures.auto": "자동",

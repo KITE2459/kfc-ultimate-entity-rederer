@@ -71,7 +71,7 @@
 |---|---|
 | **Sodium** | ✅ 함께 테스트함 |
 | **ImmediatelyFast** | ✅ 함께 테스트함 |
-| **Iris** | ✅ 동작함. **셰이더 팩을 켜면** 인스턴싱은 자동으로 꺼지고, 컬링과 광원 캐시는 계속 동작합니다 |
+| **Iris** | ✅ 동작함. **셰이더 팩을 켜면** 인스턴싱은 자동으로 꺼지고, 컬링과 광원 캐시는 계속 동작합니다. 26.3에서는 블록·아이템 디스플레이의 정점을 재사용해 계속 빠르게 그립니다 |
 | **Mod Menu** | ✅ 설정 화면 연결 |
 | **Vulkan** (26.x) | ✅ 같은 코드로 동작 (26.3 Vulkan에서 확인) |
 
@@ -191,7 +191,7 @@ Anything the mod cannot reproduce exactly is **drawn by vanilla instead**, so no
 |---|---|
 | **Sodium** | ✅ Tested together |
 | **ImmediatelyFast** | ✅ Tested together |
-| **Iris** | ✅ Works. While a **shader pack is on**, instancing switches itself off; culling and the light cache keep working |
+| **Iris** | ✅ Works. While a **shader pack is on**, instancing switches itself off; culling and the light cache keep working. On 26.3, block and item displays stay faster by reusing their geometry |
 | **Mod Menu** | ✅ Settings screen is hooked in |
 | **Vulkan** (26.x) | ✅ Same code path (checked on 26.3 Vulkan) |
 
