@@ -16,6 +16,9 @@ import kite.ultimateentityrenderer.client.duck.Ducks;
 import kite.ultimateentityrenderer.client.instancing.DisplayInstanceManager;
 import kite.ultimateentityrenderer.client.instancing.DisplayInstancing;
 import kite.ultimateentityrenderer.client.instancing.DisplayMeshKey;
+//? if >=26.1 {
+import kite.ultimateentityrenderer.client.instancing.StaticDisplays;
+//?}
 import kite.ultimateentityrenderer.client.instancing.RenderLayerInfo;
 import net.minecraft.client.Minecraft;
 //? if >=1.21.9 {
@@ -196,6 +199,9 @@ public abstract class TextDisplayInstancingMixin {
 
 		if (instanced) {
 			DroStats.textDisplayInstanced();
+			//? if >=26.1 {
+			StaticDisplays.instanced();
+			//?}
 			ci.cancel();
 		}
 	}

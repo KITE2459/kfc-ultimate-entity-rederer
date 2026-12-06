@@ -18,6 +18,9 @@ import kite.ultimateentityrenderer.client.duck.Ducks;
 import kite.ultimateentityrenderer.client.instancing.DisplayInstanceManager;
 import kite.ultimateentityrenderer.client.instancing.DisplayInstancing;
 import kite.ultimateentityrenderer.client.instancing.DisplayMeshKey;
+//? if >=26.1 {
+import kite.ultimateentityrenderer.client.instancing.StaticDisplays;
+//?}
 //? if >=26.3 {
 import kite.ultimateentityrenderer.client.instancing.PackReplay;
 //?}
@@ -204,6 +207,9 @@ public abstract class BlockDisplayInstancingMixin {
 
 		if (instanced) {
 			DroStats.blockDisplayInstanced();
+			//? if >=26.1 {
+			StaticDisplays.instanced();
+			//?}
 			ci.cancel();
 		}
 	}

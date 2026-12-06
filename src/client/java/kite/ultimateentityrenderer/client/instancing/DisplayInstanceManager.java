@@ -293,6 +293,33 @@ public final class DisplayInstanceManager {
 	}
 
 	private void emit(DisplayMesh mesh, PoseStack.Pose entry, int light, int overlay, int tintArgb, int backgroundTint) {
+		//? if >=26.1 {
+		if (StaticDisplays.recording()) StaticDisplays.record(mesh, entry, light, overlay, tintArgb, backgroundTint);
+		//?}
+		emitLayers(mesh, entry, null, 0, 0.0F, 0.0F, 0.0F, light, overlay, tintArgb, backgroundTint);
+	}
+
+	//? if >=26.1 {
+	/**
+	 * Writes again what {@link StaticDisplays} kept for a display. The records hold the pose with the entity's own
+	 * offset taken out; the offset from this frame's camera goes back in.
+	 */
+	void emitStatic(StaticDisplays.Entry entry, double camX, double camY, double camZ) {
+		float rx = (float) (entry.x - camX);
+		float ry = (float) (entry.y - camY);
+		float rz = (float) (entry.z - camZ);
+		for (int i = 0; i < entry.count; i++) {
+			int at = i * 4;
+			emitLayers(entry.meshes[i], null, entry.floats, i * 25, rx, ry, rz,
+					entry.ints[at], entry.ints[at + 1], entry.ints[at + 2], entry.ints[at + 3]);
+		}
+	}
+	//?}
+
+	/** The pose is {@code entry}, or when that is null the recorded floats at {@code raw[base]} moved by the offset. */
+	private void emitLayers(
+			DisplayMesh mesh, PoseStack.Pose entry, float[] raw, int base, float rx, float ry, float rz,
+			int light, int overlay, int tintArgb, int backgroundTint) {
 		// Before anything can decide not to draw it. A frozen texture is the failure mode here, and
 		// it comes from the sprite going unmarked, not from the geometry.
 		mesh.markSpritesActive();
@@ -319,10 +346,34 @@ public final class DisplayInstanceManager {
 			}
 
 			int offset = shared.nextInstance();
-			writeInstance(shared.staging(), offset, entry, light, overlay, info.background() ? backgroundTint : tintArgb);
+			int tint = info.background() ? backgroundTint : tintArgb;
+			if (raw == null) {
+				writeInstance(shared.staging(), offset, entry, light, overlay, tint);
+			} else {
+				writeRecorded(shared.staging(), offset, raw, base, rx, ry, rz, light, overlay, tint);
+			}
 		}
 
 		instancesThisFrame += mesh.layerCount();
+	}
+
+	/** {@link #writeInstance} for a pose kept as floats (see {@link StaticDisplays}); the translation gets the offset added. */
+	private static void writeRecorded(
+			ByteBuffer b, int at, float[] f, int o, float rx, float ry, float rz, int light, int overlay, int tintArgb) {
+		for (int i = 0; i < 12; i++) b.putFloat(at + i * 4, f[o + i]);
+		b.putFloat(at + 48, rx + f[o + 12]);
+		b.putFloat(at + 52, ry + f[o + 13]);
+		b.putFloat(at + 56, rz + f[o + 14]);
+		b.putFloat(at + 60, f[o + 15]);
+		for (int i = 16; i < 25; i++) b.putFloat(at + i * 4, f[o + i]);
+		b.putShort(at + 100, (short) light);
+		b.putShort(at + 102, (short) (light >>> 16));
+		b.putShort(at + 104, (short) overlay);
+		b.putShort(at + 106, (short) (overlay >>> 16));
+		b.put(at + 108, (byte) (tintArgb >> 16));
+		b.put(at + 109, (byte) (tintArgb >> 8));
+		b.put(at + 110, (byte) tintArgb);
+		b.put(at + 111, (byte) (tintArgb >>> 24));
 	}
 
 	/**

@@ -125,6 +125,12 @@ public final class DroConfig {
 		 */
 		public boolean shaderPacks = true;
 
+		/**
+		 * 26.1 - 26.3: a display that stands still is drawn from the instances it produced before instead of being
+		 * extracted and submitted again every frame; see {@code StaticDisplays}.
+		 */
+		public boolean staticDisplays = true;
+
 		/** Layers that draw no texture at all, such as the text background quad. */
 		public boolean untexturedLayers = true;
 

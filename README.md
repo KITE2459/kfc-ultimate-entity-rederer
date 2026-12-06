@@ -107,6 +107,7 @@
     "entityModels": true,
     "heldItems": true,
     "shaderPacks": true,
+    "staticDisplays": true,
     "translucentTextures": false
   },
   "light": { "enabled": true },
@@ -124,6 +125,7 @@
 | `placedEntities` | 아이템 액자와 그림 |
 | `heldItems` | 몹과 플레이어가 손에 든 아이템 |
 | `shaderPacks` | 셰이더 팩 사용 중 블록·아이템 디스플레이 가속 (26.3, Sodium + Iris) |
+| `staticDisplays` | 움직이지 않는 디스플레이를 매 프레임 다시 처리하지 않고 이전 결과로 그리기 (26.1 - 26.3) |
 | `translucentTextures` | 켜면 반투명 대상을 거리순 정렬 없이 그립니다. 조금 빠르지만 겹친 면이 이상해 보일 수 있습니다 (기본 꺼짐) |
 | `culling.enabled` | 디스플레이 프러스텀 컬링 |
 | `light.enabled` | 광원 조회 캐시 |
@@ -240,6 +242,7 @@ The file is `config/kfc-ultimate-entity-renderer.json`. It is created with defau
     "entityModels": true,
     "heldItems": true,
     "shaderPacks": true,
+    "staticDisplays": true,
     "translucentTextures": false
   },
   "light": { "enabled": true },
@@ -257,6 +260,7 @@ The file is `config/kfc-ultimate-entity-renderer.json`. It is created with defau
 | `placedEntities` | Item frames and paintings |
 | `heldItems` | Items held by mobs and players |
 | `shaderPacks` | Faster block and item displays while a shader pack is on (26.3, Sodium + Iris) |
+| `staticDisplays` | Draw displays that stand still from what they produced before instead of processing them every frame (26.1 - 26.3) |
 | `translucentTextures` | On: draws translucent things without sorting by distance. Slightly faster, but overlapping faces can look wrong (off by default) |
 | `culling.enabled` | Frustum culling for displays |
 | `light.enabled` | Light lookup cache |

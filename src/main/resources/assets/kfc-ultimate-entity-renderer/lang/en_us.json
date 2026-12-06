@@ -30,6 +30,8 @@
 	"kfc-ultimate-entity-renderer.config.defaultFontOnly.tooltip": "Leave text in other fonts to the vanilla renderer. Unifont comes out smeared when instanced.",
 	"kfc-ultimate-entity-renderer.config.shaderPacks": "Faster displays with shaders",
 	"kfc-ultimate-entity-renderer.config.shaderPacks.tooltip": "With a shader pack on (26.3 with Sodium and Iris), keep block and item display geometry ready instead of rebuilding it every frame. Turn off if a display looks different with the pack.",
+	"kfc-ultimate-entity-renderer.config.staticDisplays": "Reuse still displays",
+	"kfc-ultimate-entity-renderer.config.staticDisplays.tooltip": "26.1 to 26.3: a display that does not move or turn, and is not interpolating or facing the camera, is drawn from what it produced before instead of being extracted and submitted again every frame. Turn off if a display ever looks stale.",
 	"kfc-ultimate-entity-renderer.config.animatedTextures": "Animated textures",
 	"kfc-ultimate-entity-renderer.config.animatedTextures.tooltip": "Auto keeps animations running where possible, Cache accepts that they may freeze, Bypass never instances anything animated.",
 	"kfc-ultimate-entity-renderer.config.animatedTextures.auto": "Auto",

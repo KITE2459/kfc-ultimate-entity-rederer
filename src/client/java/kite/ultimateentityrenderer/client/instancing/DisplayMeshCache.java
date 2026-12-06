@@ -390,7 +390,15 @@ public final class DisplayMeshCache {
 		return rejected;
 	}
 
+	/** Counts wipes: what held a mesh from before one holds a closed mesh. */
+	public long generation() {
+		return generation;
+	}
+
+	private long generation;
+
 	public void clear() {
+		generation++;
 		for (DisplayMesh mesh : meshes.values()) {
 			mesh.close();
 		}

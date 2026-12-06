@@ -134,6 +134,19 @@ public final class DroStats {
 				+ (DroConfig.get().instancing.fabricMeshes ? "ON (instanced)" : "OFF (drawn by vanilla)");
 	}
 
+	private static int staticReused;
+	private static int staticRedone;
+
+	/** Written by the static displays once per frame: drawn from a kept record, and sent through vanilla again. */
+	public static void staticDisplays(int reused, int redone) {
+		staticReused = reused;
+		staticRedone = redone;
+	}
+
+	public static String staticLine() {
+		return String.format("[UER] static displays: %d from kept records, %d redone", staticReused, staticRedone);
+	}
+
 	public static String placedLine() {
 		return String.format(
 				"[UER] frames/paintings: %d, of which instanced %d", lastPlacedEntitiesRendered, lastPlacedEntitiesInstanced);
@@ -211,6 +224,7 @@ public final class DroStats {
 		lines.add(instancingLine() + " | " + kite.ultimateentityrenderer.client.instancing.DisplayInstancing.statusText());
 		lines.add(entityLine());
 		lines.add(placedLine());
+		if (DroConfig.get().instancing.staticDisplays) lines.add(staticLine());
 		lines.add(entityModelLine());
 		lines.add(meshSettingLine());
 		lines.addAll(kite.ultimateentityrenderer.client.instancing.DisplayInstancing.rejectionLines());

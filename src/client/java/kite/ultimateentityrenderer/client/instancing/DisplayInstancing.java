@@ -65,7 +65,12 @@ public final class DisplayInstancing {
 		//? if <1.21.9 {
 		/*PartModelInstancing.beginFrame();
 		*///?}
-		if (!shaderPackActive) MANAGER.beginFrame();
+		if (!shaderPackActive) {
+			MANAGER.beginFrame();
+			//? if >=26.1 {
+			StaticDisplays.flush(MANAGER);
+			//?}
+		}
 		//? if >=26.3 {
 		else PackReplay.beginFrame();
 		//?}
