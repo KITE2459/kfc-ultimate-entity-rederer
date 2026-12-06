@@ -5,7 +5,7 @@
 	"name": "kfc-ultimate-entity-renderer",
 	"description": "Client-side rendering optimisations for entities on Fabric, 1.21 to 26.3 in one jar. On 26.3: GPU instancing for display entities, entity models (players and mobs, part by part), dropped, framed, thrown and hand-held items, item frames and paintings - each distinct mesh is captured once from the vanilla renderer and drawn as instances, and anything it cannot reproduce exactly is left to vanilla. On every version: frustum culling for displays without an explicit size, and a per-tick memo of light lookups.",
 	"authors": [
-		"kite"
+		"KITE2459"
 	],
 	"contact": {},
 	"license": "All Rights Reserved",
