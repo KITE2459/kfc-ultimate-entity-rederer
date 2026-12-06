@@ -160,9 +160,11 @@ public class MergeJars {
     /** 첫 jar 의 fabric.mod.json 에서 진입점·믹스인·마크 버전·로더 버전만 바꾼다. */
     static String fabricModJson(List<Variant> variants, List<String> configs) {
         String json = new String(variants.get(0).entries().get("fabric.mod.json"), StandardCharsets.UTF_8);
+        // The lowest floor: one depends entry covers every version, and the 26.x build loader must not lock
+        // 1.21.x installs out of the whole jar.
         String loader = variants.stream()
                 .map(v -> field(new String(v.entries().get("fabric.mod.json"), StandardCharsets.UTF_8), "fabricloader"))
-                .max((a, b) -> compare(versionKey(a), versionKey(b))).orElseThrow();
+                .min((a, b) -> compare(versionKey(a), versionKey(b))).orElseThrow();
         StringBuilder mixins = new StringBuilder("\"mixins\": [");
         for (int i = 0; i < configs.size(); i++) {
             mixins.append(i == 0 ? "" : ",").append("\n\t\t{ \"config\": \"").append(configs.get(i)).append("\", \"environment\": \"client\" }");
