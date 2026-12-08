@@ -4,7 +4,11 @@ package kite.ultimateentityrenderer.client.instancing;
 
 //? if >=26.3 {
 import com.mojang.renderpearl.api.GpuFormat;
+//? if >=26.4 {
+/*import com.mojang.blaze3d.vertex.VertexFormat;
+*///?} else {
 import com.mojang.renderpearl.api.vertex.VertexFormat;
+//?}
 //?} else if >=26.2 {
 /*import com.mojang.blaze3d.GpuFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;

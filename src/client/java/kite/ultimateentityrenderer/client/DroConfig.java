@@ -126,7 +126,7 @@ public final class DroConfig {
 		public boolean shaderPacks = true;
 
 		/**
-		 * 26.1 - 26.3: a display that stands still is drawn from the instances it produced before instead of being
+		 * 26.1 - 26.4: a display that stands still is drawn from the instances it produced before instead of being
 		 * extracted and submitted again every frame; see {@code StaticDisplays}.
 		 */
 		public boolean staticDisplays = true;

@@ -26,7 +26,11 @@ import com.mojang.blaze3d.textures.GpuTextureView;
 *///?} else if >=1.21.5 {
 /*import com.mojang.blaze3d.systems.RenderPass;
 *///?}
+//? if >=26.4 {
+/*import net.minecraft.client.renderer.texture.TextureHandle;
+*///?} else {
 import net.minecraft.client.renderer.texture.AbstractTexture;
+//?}
 import org.lwjgl.system.MemoryUtil;
 
 import java.nio.ByteBuffer;
@@ -183,7 +187,11 @@ final class SortedDraws {
 			GpuTextureView view = lightmap;
 			GpuSampler sampler = clamp;
 			if (info.hasTexture()) {
+				//? if >=26.4 {
+				/*TextureHandle texture = info.resolveTexture();
+				*///?} else {
 				AbstractTexture texture = info.resolveTexture();
+				//?}
 				if (texture == null) continue;
 				try {
 					view = RenderCompat.viewOf(texture);

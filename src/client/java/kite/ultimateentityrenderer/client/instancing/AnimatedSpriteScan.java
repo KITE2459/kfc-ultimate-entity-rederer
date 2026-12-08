@@ -76,8 +76,8 @@ public final class AnimatedSpriteScan {
 			// The lookup vanilla's texture phase makes, so a layer's id resolves here the way it
 			// does when the layer draws. It never throws for an unknown id, so failing the type
 			// test is a definite "not an atlas" rather than a lookup that did not work.
-			if (!(Minecraft.getInstance().getTextureManager().getTexture(textureId)
-					instanceof TextureAtlas atlas)) {
+			TextureAtlas atlas = atlasOf(textureId);
+			if (atlas == null) {
 				// A standalone texture has no sprites, so nothing here can be sprite animated.
 				return NONE;
 			}
@@ -129,6 +129,24 @@ public final class AnimatedSpriteScan {
 		TRANSLUCENT.clear();
 	}
 
+	//? if >=26.4 {
+	/*private static TextureAtlas atlasOf(Identifier textureId) {
+		TextureAtlas[] found = new TextureAtlas[1];
+		Minecraft.getInstance().getAtlasManager().forEach((id, atlas) -> {
+			if (atlas.location().equals(textureId)) found[0] = atlas;
+		});
+		return found[0];
+	}
+	*///?} else if >=1.21.11 {
+	private static TextureAtlas atlasOf(Identifier textureId) {
+		return Minecraft.getInstance().getTextureManager().getTexture(textureId) instanceof TextureAtlas atlas ? atlas : null;
+	}
+	//?} else {
+	/*private static TextureAtlas atlasOf(ResourceLocation textureId) {
+		return Minecraft.getInstance().getTextureManager().getTexture(textureId) instanceof TextureAtlas atlas ? atlas : null;
+	}
+	*///?}
+
 	/**
 	 * Whether a blended layer samples a texture with half-transparent pixels. Those have to be sorted against
 	 * each other and against water and glass, which vanilla does and one instanced draw cannot.
@@ -138,7 +156,8 @@ public final class AnimatedSpriteScan {
 	 */
 	public static boolean translucent(RenderLayerInfo info, float[] floats, int vertexCount) {
 		try {
-			if (!(Minecraft.getInstance().getTextureManager().getTexture(info.textureId()) instanceof TextureAtlas atlas)) {
+			TextureAtlas atlas = atlasOf(info.textureId());
+			if (atlas == null) {
 				return TRANSLUCENT.computeIfAbsent(info.textureId(), id -> fileIsTranslucent(info, info.alphaCutout()));
 			}
 			SpriteFinder finder = finderOf(atlas);

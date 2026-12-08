@@ -16,6 +16,11 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 public interface RenderTypeAccessor {
 	@Accessor("state")
 	RenderSetup dro$setup();
+
+	//? if >=26.4 {
+	/*@Accessor("nonOitPipeline")
+	com.mojang.blaze3d.pipeline.RenderPipeline dro$pipeline();
+	*///?}
 }
 //?} else if >=1.21.5 {
 /*import net.minecraft.client.renderer.RenderType;

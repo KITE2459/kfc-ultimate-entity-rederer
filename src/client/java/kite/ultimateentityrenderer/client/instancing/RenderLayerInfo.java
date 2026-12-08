@@ -6,7 +6,11 @@ package kite.ultimateentityrenderer.client.instancing;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.renderpearl.api.pipeline.CompareOp;
 import com.mojang.renderpearl.api.pipeline.DepthStencilState;
+//? if >=26.4 {
+/*import com.mojang.blaze3d.pipeline.RenderPipeline;
+*///?} else {
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+//?}
 import com.mojang.renderpearl.api.textures.GpuSampler;
 //?} else if >=26.1 {
 /*import com.mojang.blaze3d.pipeline.ColorTargetState;
@@ -45,7 +49,11 @@ import net.minecraft.client.renderer.rendertype.RenderType;
 //?} else {
 /*import net.minecraft.client.renderer.RenderType;
 *///?}
+//? if >=26.4 {
+/*import net.minecraft.client.renderer.texture.TextureHandle;
+*///?} else {
 import net.minecraft.client.renderer.texture.AbstractTexture;
+//?}
 //? if >=1.21.11 {
 import net.minecraft.resources.Identifier;
 //?} else {
@@ -98,7 +106,11 @@ public record RenderLayerInfo(
 	public record Glint(
 			Object transform,
 			java.util.function.Supplier<org.joml.Matrix4f> matrix,
+			//? if >=26.4 {
+			/*java.util.function.Supplier<TextureHandle> texture) {
+			*///?} else {
 			java.util.function.Supplier<AbstractTexture> texture) {
+			//?}
 	}
 
 	private static final String SAMPLER0 = "Sampler0";
@@ -177,6 +189,11 @@ public record RenderLayerInfo(
 		}
 		//?}
 
+		//? if >=26.4 {
+		/*// Textures load on first use from 26.4 on, and the upload is refused once vanilla's pass is open: load it now.
+		if (texture != null) net.minecraft.client.Minecraft.getInstance().getTextureManager().getTexture(texture);
+		*///?}
+
 		RenderLayerInfo info = new RenderLayerInfo(
 				layer,
 				texture,
@@ -218,7 +235,9 @@ public record RenderLayerInfo(
 
 	/** The layer's pipeline: a public method from 1.21.9, a private field before. */
 	static RenderPipeline pipelineOf(RenderType layer) {
-		//? if >=1.21.9 {
+		//? if >=26.4 {
+		/*return ((RenderTypeAccessor) (Object) layer).dro$pipeline();
+		*///?} else if >=1.21.9 {
 		return layer.pipeline();
 		//?} else if >=1.21.5 {
 		/*return ((RenderTypeAccessor) (Object) layer).dro$pipeline();
@@ -607,16 +626,24 @@ public record RenderLayerInfo(
 
 
 	/** @return this layer's texture, or null if it has none or it is not loaded right now */
+	//? if >=26.4 {
+	/*public TextureHandle resolveTexture() {
+	*///?} else {
 	public AbstractTexture resolveTexture() {
+	//?}
 		if (textureId == null) return null;
 		return Minecraft.getInstance().getTextureManager().getTexture(textureId);
 	}
 
 	/** The sampler to read that texture with: the render type's own choice when it makes one, as vanilla does. */
+	//? if >=26.4 {
+	/*public GpuSampler samplerFor(TextureHandle texture) {
+	*///?} else {
 	public GpuSampler samplerFor(AbstractTexture texture) {
+	//?}
 		//? if >=1.21.11 {
 		GpuSampler override = samplerOverride == null ? null : samplerOverride.get();
-		return override != null ? override : texture.getSampler();
+		return override != null ? override : RenderCompat.samplerOf(texture);
 		//?} else if >=1.21.5 {
 		/*// No samplers yet: the texture carries its filter, left by whatever set it up last. Sodium draws terrain
 		// with the block atlas mipmapped, and with the entities instanced no vanilla setup resets it before our

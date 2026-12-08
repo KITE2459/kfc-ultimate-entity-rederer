@@ -7,7 +7,7 @@
 <a id="한국어"></a>
 ## 🇰🇷 한국어
 
-**엔티티가 많은 장면의 렌더링을 크게 빠르게 해 주는 클라이언트 전용 Fabric 모드입니다.** 파일 하나로 **1.21부터 26.3까지** 모든 버전을 지원합니다.
+**엔티티가 많은 장면의 렌더링을 크게 빠르게 해 주는 클라이언트 전용 Fabric 모드입니다.** 파일 하나로 **1.21부터 26.4까지** 모든 버전을 지원합니다.
 
 디스플레이 엔티티, 아이템 액자, 떨어진 아이템, 몹이 한곳에 많이 모이면(건축물, 맵아트, 홀로그램, 로비, 농장) 보통 FPS가 크게 떨어집니다. 바닐라는 엔티티를 매 프레임 하나씩 따로 그리기 때문입니다. 이 모드는 같은 모델끼리 묶어 GPU가 몇 번의 호출로 한꺼번에 그리게 합니다.
 
@@ -125,7 +125,7 @@
 | `placedEntities` | 아이템 액자와 그림 |
 | `heldItems` | 몹과 플레이어가 손에 든 아이템 |
 | `shaderPacks` | 셰이더 팩 사용 중 블록·아이템 디스플레이 가속 (26.3, Sodium + Iris) |
-| `staticDisplays` | 움직이지 않는 디스플레이를 매 프레임 다시 처리하지 않고 이전 결과로 그리기 (26.1 - 26.3) |
+| `staticDisplays` | 움직이지 않는 디스플레이를 매 프레임 다시 처리하지 않고 이전 결과로 그리기 (26.1 - 26.4) |
 | `translucentTextures` | 켜면 반투명 대상을 거리순 정렬 없이 그립니다. 조금 빠르지만 겹친 면이 이상해 보일 수 있습니다 (기본 꺼짐) |
 | `culling.enabled` | 디스플레이 프러스텀 컬링 |
 | `light.enabled` | 광원 조회 캐시 |
@@ -142,7 +142,7 @@
 <a id="english"></a>
 ## 🇺🇸 English
 
-**Client-side Fabric mod that makes entity-heavy scenes render much faster.** One jar covers every version from **1.21 to 26.3**.
+**Client-side Fabric mod that makes entity-heavy scenes render much faster.** One jar covers every version from **1.21 to 26.4**.
 
 Lots of display entities, item frames, dropped items or mobs in one place (builds, map art, holograms, lobbies, farms) usually make FPS collapse. Vanilla draws each entity one by one, every frame. This mod draws all copies of the same model together on the GPU in a few calls.
 
@@ -260,7 +260,7 @@ The file is `config/kfc-ultimate-entity-renderer.json`. It is created with defau
 | `placedEntities` | Item frames and paintings |
 | `heldItems` | Items held by mobs and players |
 | `shaderPacks` | Faster block and item displays while a shader pack is on (26.3, Sodium + Iris) |
-| `staticDisplays` | Draw displays that stand still from what they produced before instead of processing them every frame (26.1 - 26.3) |
+| `staticDisplays` | Draw displays that stand still from what they produced before instead of processing them every frame (26.1 - 26.4) |
 | `translucentTextures` | On: draws translucent things without sorting by distance. Slightly faster, but overlapping faces can look wrong (off by default) |
 | `culling.enabled` | Frustum culling for displays |
 | `light.enabled` | Light lookup cache |

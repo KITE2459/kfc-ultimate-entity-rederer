@@ -4,7 +4,11 @@ package kite.ultimateentityrenderer.client.instancing;
 
 //? if >=26.3 {
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+//? if >=26.4 {
+/*import com.mojang.blaze3d.pipeline.RenderPipeline;
+*///?} else {
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+//?}
 import net.minecraft.client.renderer.BindGroupLayouts;
 //?} else if >=26.2 {
 /*import com.mojang.blaze3d.PrimitiveTopology;
@@ -16,7 +20,11 @@ import com.mojang.blaze3d.shaders.UniformType;
 import com.mojang.blaze3d.vertex.VertexFormat;
 *///?}
 //? if >=1.21.5 {
+//? if >=26.4 {
+/*import net.minecraft.client.renderer.pipeline.RenderPipelines;
+*///?} else {
 import net.minecraft.client.renderer.RenderPipelines;
+//?}
 //?}
 //? if >=1.21.11 {
 import net.minecraft.resources.Identifier;
@@ -80,7 +88,11 @@ public final class DisplayPipelines {
 			for (int i = 0; i < stages.length; i++) {
 				compiled[i] = handles.get(stages[i]);
 				if (compiled[i] != null) continue;
+				//? if >=26.4 {
+				/*compiled[i] = RenderCompat.compile(stages[i], net.minecraft.client.renderer.oit.OitStage.values()[i].subpass());
+				*///?} else {
 				compiled[i] = RenderCompat.compile(stages[i]);
+				//?}
 				if (compiled[i] == null) return null;
 				handles.put(stages[i], compiled[i]);
 			}
@@ -142,7 +154,16 @@ public final class DisplayPipelines {
 
 	private RenderPipeline build(RenderLayerInfo.PipelineKey key) {
 		//? if >=1.21.6 {
+		//? if >=26.4 {
+		/*RenderPipeline.Builder builder = RenderPipeline.builder()
+				.withBindGroupLayout(BindGroupLayouts.GLOBALS)
+				.withBindGroupLayout(BindGroupLayouts.PROJECTION)
+				.withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
+				.withBindGroupLayout(BindGroupLayouts.FOG)
+				.withBindGroupLayout(BindGroupLayouts.LIGHTING)
+		*///?} else {
 		RenderPipeline.Builder builder = RenderPipeline.builder(RenderPipelines.MATRICES_FOG_LIGHT_DIR_SNIPPET)
+		//?}
 				//? if >=1.21.11 {
 				.withLocation(Identifier.fromNamespaceAndPath("kfc-ultimate-entity-renderer", "pipeline/display_instanced_" + created++))
 				//?} else {

@@ -65,3 +65,6 @@ deps.fabric_api = "0.159.0+26.2"
 
 ["26.3"]
 deps.fabric_api = "0.165.2+26.3"
+
+["26.4"]
+deps.fabric_api = "0.169.2+26.4"

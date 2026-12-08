@@ -19,7 +19,11 @@ import com.mojang.renderpearl.api.pipeline.CompareOp;
 import com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline;
 import com.mojang.renderpearl.api.pipeline.DepthStencilState;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+//? if >=26.4 {
+/*import com.mojang.blaze3d.pipeline.RenderPipeline;
+*///?} else {
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+//?}
 import com.mojang.renderpearl.api.pipeline.ShaderType;
 import com.mojang.renderpearl.api.textures.GpuSampler;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
@@ -167,7 +171,9 @@ public final class RenderCompat {
 
 	/** @return a handle for the pipeline, or null when it does not compile */
 	public static PipelineHandle compile(RenderPipeline pipeline) {
-		//? if >=26.3 {
+		//? if >=26.4 {
+		/*return compile(pipeline, net.minecraft.client.renderer.RenderPassLayouts.COLOR_DEPTH.subpass(0));
+		*///?} else if >=26.3 {
 		CompiledRenderPipeline compiled = RenderSystem.getCompiledPipelineNullable(pipeline);
 		return compiled == null ? null : new PipelineHandle(compiled);
 		//?} else if >=1.21.6 {
@@ -179,6 +185,14 @@ public final class RenderCompat {
 		/*throw new UnsupportedOperationException("1.21.5 compiles a GL program per layer, see compile(PipelineKey)");
 		*///?}
 	}
+
+	//? if >=26.4 {
+	/*// The pipeline compiled for one subpass: a compiled pipeline is tied to the pass layout it draws in.
+	public static PipelineHandle compile(RenderPipeline pipeline, com.mojang.renderpearl.api.pipeline.RenderPassLayout.Subpass subpass) {
+		CompiledRenderPipeline compiled = RenderSystem.getCompiledPipelineNullable(pipeline, subpass);
+		return compiled == null ? null : new PipelineHandle(compiled);
+	}
+	*///?}
 
 	//? if <1.21.6 {
 	/*public static PipelineHandle compile(RenderLayerInfo.PipelineKey key) {
@@ -355,7 +369,7 @@ public final class RenderCompat {
 		//? if >=26.3 {
 		if (info.glint() != null) {
 			var texture = info.glint().texture().get();
-			bindTexture(pass, "GlintSampler", viewOf(texture), texture.getSampler());
+			bindTexture(pass, "GlintSampler", viewOf(texture), samplerOf(texture));
 		}
 		//?}
 	}
@@ -637,9 +651,30 @@ public final class RenderCompat {
 
 	// ------------------------------------------------------------------ texture views and the main pass
 
+	/** The sampler a texture is read with. */
+	//? if >=26.4 {
+	/*public static GpuSampler samplerOf(net.minecraft.client.renderer.texture.TextureHandle texture) {
+		return texture.sampler();
+	}
+	*///?} else if >=1.21.11 {
+	public static GpuSampler samplerOf(net.minecraft.client.renderer.texture.AbstractTexture texture) {
+		return texture.getSampler();
+	}
+	//?} else {
+	/*public static GpuSampler samplerOf(net.minecraft.client.renderer.texture.AbstractTexture texture) {
+		return null;
+	}
+	*///?}
+
 	/** The view a layer's texture is bound through. */
+	//? if >=26.4 {
+	/*public static GpuTextureView viewOf(net.minecraft.client.renderer.texture.TextureHandle texture) {
+	*///?} else {
 	public static GpuTextureView viewOf(net.minecraft.client.renderer.texture.AbstractTexture texture) {
-		//? if >=1.21.6 {
+	//?}
+		//? if >=26.4 {
+		/*return texture.textureView();
+		*///?} else if >=1.21.6 {
 		return texture.getTextureView();
 		//?} else if >=1.21.5 {
 		/*return GpuTextureView.of(texture.getTexture());

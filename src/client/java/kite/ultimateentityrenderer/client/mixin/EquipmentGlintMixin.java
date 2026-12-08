@@ -24,7 +24,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(EquipmentLayerRenderer.class)
 public abstract class EquipmentGlintMixin {
 	// the overload with the body; by name alone Mixin would take the short one that only forwards to it
-	//? if >=1.21.11 {
+	//? if >=26.4 {
+	/*private static final String DRO$RENDER = "renderLayers(Lnet/minecraft/client/resources/model/EquipmentClientInfo$LayerType;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/client/model/Model;Ljava/lang/Object;Lnet/minecraft/world/item/ItemStack;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;ILnet/minecraft/resources/Identifier;II)I";
+	*///?} else if >=1.21.11 {
 	private static final String DRO$RENDER = "renderLayers(Lnet/minecraft/client/resources/model/EquipmentClientInfo$LayerType;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/client/model/Model;Ljava/lang/Object;Lnet/minecraft/world/item/ItemStack;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;ILnet/minecraft/resources/Identifier;II)V";
 	//?} else {
 	/*private static final String DRO$RENDER = "renderLayers(Lnet/minecraft/client/resources/model/EquipmentClientInfo$LayerType;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/client/model/Model;Ljava/lang/Object;Lnet/minecraft/world/item/ItemStack;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;ILnet/minecraft/resources/ResourceLocation;II)V";
@@ -42,7 +44,11 @@ public abstract class EquipmentGlintMixin {
 	}
 
 	@Inject(method = DRO$RENDER, at = @At("RETURN"))
+	//? if >=26.4 {
+	/*private void dro$done(org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Integer> ci) {
+	*///?} else {
 	private void dro$done(CallbackInfo ci) {
+	//?}
 		EntityModelInstancing.endArmor();
 	}
 }

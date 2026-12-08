@@ -23,7 +23,9 @@ import org.jspecify.annotations.Nullable;
  * with {@code debug.hudLines}. Before 1.21.9 the same lines come from {@code DebugScreenOverlayMixin}.
  */
 public final class DroDebugEntry implements DebugScreenEntry {
-	//? if >=1.21.11 {
+	//? if >=26.4 {
+	/*private static final net.minecraft.client.gui.components.debug.DebugGroup GROUP = net.minecraft.client.gui.components.debug.DebugGroups.MISC;
+	*///?} else if >=1.21.11 {
 	private static final Identifier GROUP = Identifier.fromNamespaceAndPath(KfcUltimateEntityRendererClient.MOD_ID, "stats");
 	//?} else {
 	/*private static final ResourceLocation GROUP = ResourceLocation.fromNamespaceAndPath(KfcUltimateEntityRendererClient.MOD_ID, "stats");

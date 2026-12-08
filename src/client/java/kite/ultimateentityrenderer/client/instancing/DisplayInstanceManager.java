@@ -23,7 +23,11 @@ import com.mojang.blaze3d.textures.GpuTextureView;
 import kite.ultimateentityrenderer.client.DroConfig;
 import kite.ultimateentityrenderer.client.DroProfiler;
 import net.minecraft.client.Minecraft;
+//? if >=26.4 {
+/*import net.minecraft.client.renderer.texture.TextureHandle;
+*///?} else {
 import net.minecraft.client.renderer.texture.AbstractTexture;
+//?}
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 
@@ -609,7 +613,11 @@ public final class DisplayInstanceManager {
 			GpuSampler sampler = clamp;
 			if (info.hasTexture()) {
 				// A layer that wants a texture it has not got yet is skipped this frame.
+				//? if >=26.4 {
+				/*TextureHandle texture = info.resolveTexture();
+				*///?} else {
 				AbstractTexture texture = info.resolveTexture();
+				//?}
 				if (texture == null) continue;
 				try {
 					view = RenderCompat.viewOf(texture);

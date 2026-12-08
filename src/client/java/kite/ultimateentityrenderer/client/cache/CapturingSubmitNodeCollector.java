@@ -220,7 +220,11 @@ public final class CapturingSubmitNodeCollector implements SubmitNodeCollector {
 			//?} else {
 			/*java.util.List<BakedQuad> quads,
 			*///?}
+			//? if >=26.4 {
+			/*net.fabricmc.fabric.api.client.renderer.v1.mesh.Mesh mesh, ItemStackRenderState.FoilType foilType) {
+			*///?} else {
 			net.fabricmc.fabric.api.client.renderer.v1.mesh.MeshView mesh, ItemStackRenderState.FoilType foilType) {
+			//?}
 		boolean hasMesh = mesh != null && mesh.size() > 0;
 		if (hasMesh && !kite.ultimateentityrenderer.client.DroConfig.get().instancing.fabricMeshes) {
 			refuse("fabric mesh (item), instancing.fabricMeshes is off");

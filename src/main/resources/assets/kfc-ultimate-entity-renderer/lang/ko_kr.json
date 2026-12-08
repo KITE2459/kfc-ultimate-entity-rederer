@@ -31,7 +31,7 @@
 	"kfc-ultimate-entity-renderer.config.shaderPacks": "셰이더에서 디스플레이 가속",
 	"kfc-ultimate-entity-renderer.config.shaderPacks.tooltip": "셰이더 팩을 켰을 때(26.3, Sodium + Iris) 블록·아이템 디스플레이의 정점을 매 프레임 다시 만들지 않고 재사용합니다. 팩을 켰을 때 디스플레이가 다르게 보이면 끄세요.",
 	"kfc-ultimate-entity-renderer.config.staticDisplays": "정지한 디스플레이 재사용",
-	"kfc-ultimate-entity-renderer.config.staticDisplays.tooltip": "26.1~26.3: 움직이거나 회전하지 않고 보간 중이 아니며 카메라를 향하지 않는 디스플레이를 매 프레임 다시 추출·제출하지 않고 이전에 만든 결과로 그립니다. 디스플레이가 갱신되지 않는 것처럼 보이면 끄세요.",
+	"kfc-ultimate-entity-renderer.config.staticDisplays.tooltip": "26.1~26.4: 움직이거나 회전하지 않고 보간 중이 아니며 카메라를 향하지 않는 디스플레이를 매 프레임 다시 추출·제출하지 않고 이전에 만든 결과로 그립니다. 디스플레이가 갱신되지 않는 것처럼 보이면 끄세요.",
 	"kfc-ultimate-entity-renderer.config.animatedTextures": "애니메이션 텍스처",
 	"kfc-ultimate-entity-renderer.config.animatedTextures.tooltip": "자동은 가능하면 애니메이션을 유지하고, 캐시는 멈출 수 있음을 감수하며, 우회는 움직이는 것을 인스턴싱하지 않습니다.",
 	"kfc-ultimate-entity-renderer.config.animatedTextures.auto": "자동",

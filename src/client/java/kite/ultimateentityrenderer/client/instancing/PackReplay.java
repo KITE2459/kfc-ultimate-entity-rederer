@@ -9,8 +9,16 @@ import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+//? if >=26.4 {
+/*import com.mojang.blaze3d.vertex.VertexFormat;
+*///?} else {
 import com.mojang.renderpearl.api.vertex.VertexFormat;
+//?}
+//? if >=26.4 {
+/*import com.mojang.blaze3d.vertex.VertexFormatElement;
+*///?} else {
 import com.mojang.renderpearl.api.vertex.VertexFormatElement;
+//?}
 import kite.ultimateentityrenderer.client.DroConfig;
 import kite.ultimateentityrenderer.client.DroStats;
 import kite.ultimateentityrenderer.client.cache.CapturedBlockModel;
@@ -333,7 +341,11 @@ public final class PackReplay {
 			}
 			try (MeshData mesh = builder.buildOrThrow()) {
 				ByteBuffer data = mesh.vertexBuffer();
+				//? if >=26.4 {
+				/*layer.format = DefaultVertexFormat.ENTITY;
+				*///?} else {
 				layer.format = mesh.drawState().format();
+				//?}
 				layer.template = MemoryUtil.memAlloc(data.remaining()).order(ByteOrder.nativeOrder());
 				layer.template.put(0, data, data.position(), data.remaining());
 				layer.scratch = MemoryUtil.memAlloc(data.remaining()).order(ByteOrder.nativeOrder());
