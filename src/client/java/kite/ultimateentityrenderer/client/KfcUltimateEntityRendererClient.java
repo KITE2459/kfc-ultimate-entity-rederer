@@ -85,7 +85,8 @@ public class KfcUltimateEntityRendererClient implements ClientModInitializer {
 		// The leading underscore sorts this namespace ahead of the others. F3 lays groups out in entry id
 		// order and puts the first half in the left column, so this is what keeps the block on the left.
 		//? if >=26.4 {
-		/*// ponytail: 26.4 keeps debug entries in a registry and groups in DebugGroup; no F3 block there yet.
+		/*net.minecraft.core.Registry.register(net.minecraft.client.core.registries.BuiltInClientRegistries.DEBUG_SCREEN_ENTRY,
+				Identifier.fromNamespaceAndPath("_" + MOD_ID, "stats"), new DroDebugEntry());
 		*///?} else if >=1.21.11 {
 		DebugScreenEntries.register(Identifier.fromNamespaceAndPath("_" + MOD_ID, "stats"), new DroDebugEntry());
 		//?} else if >=1.21.9 {
