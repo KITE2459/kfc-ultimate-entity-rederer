@@ -733,6 +733,11 @@ public final class DisplayInstanceManager {
 		//? if >=1.21.6 {
 		pass.pushDebugGroup(() -> "Display instancing, translucent");
 		//?}
+		//? if >=26.3 {
+		// The pass may be one another mod opened (Iris's translucent phase): a draw with a uniform block missing
+		// crashes in the driver (NPE in setupDraw, reported with Iris), so bind the vanilla ones ourselves.
+		com.mojang.blaze3d.systems.RenderSystem.bindDefaultUniforms(pass);
+		//?}
 		RenderCompat.beginDraw(pass, preparedTransforms, preparedOverlay, preparedLightmap, preparedClamp, preparedMaxIndexCount);
 		//? if >=26.2 {
 		int draws = sortedDraws.draw(pass, preparedSet.slices.get(sortedSlice), preparedLightmap, preparedClamp, stage, only);

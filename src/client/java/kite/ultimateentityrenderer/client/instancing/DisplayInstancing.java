@@ -119,12 +119,12 @@ public final class DisplayInstancing {
 	//? if >=26.3 {
 	/** Called by {@code PreparedFrameMixin} once vanilla's translucent features are in the pass. */
 	public static void drawTranslucent(RenderPass pass) {
-		if (!shaderPackActive) MANAGER.drawSorted(pass);
+		if (!shaderPackActive && !IrisCompat.isShaderPackInUse()) MANAGER.drawSorted(pass);
 	}
 
 	/** Called by {@code PreparedFrameMixin} in each Improved Transparency feature pass. */
 	public static void drawOit(int stage, RenderPass pass) {
-		if (!shaderPackActive) MANAGER.drawOit(stage, pass);
+		if (!shaderPackActive && !IrisCompat.isShaderPackInUse()) MANAGER.drawOit(stage, pass);
 	}
 	//?} else if >=26.1 {
 	/*// Called by PreparedFrameMixin (26.1: LevelRendererMixin) once vanilla's translucent features are drawn.
