@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.9.1
+
+### Fixed
+- Displays behind a translucent text display could disappear: text behind a see-through or half-transparent text background was not drawn, and neither were stained glass and other half-transparent displays. Text displays are now drawn farthest first together with the other translucent displays.
+
+## 1.9.1 (한국어)
+
+### 수정
+- 투명한 텍스트 디스플레이 너머의 디스플레이가 보이지 않을 수 있던 문제를 고쳤습니다. 투명·반투명 텍스트 배경 뒤의 글자, 스테인드글라스 같은 반투명 디스플레이가 사라졌습니다. 이제 텍스트 디스플레이도 다른 반투명 디스플레이와 함께 먼 것부터 그립니다.
+
 ## 1.9.0
 
 ### New

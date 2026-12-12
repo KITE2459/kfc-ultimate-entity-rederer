@@ -1,5 +1,5 @@
 # Values shared by every version (mod.*); loader versions are in gradle.properties.
-mod.version = "1.9.0"
+mod.version = "1.9.1"
 mod.group = "kite.ultimateentityrenderer"
 
 ["1.21"]

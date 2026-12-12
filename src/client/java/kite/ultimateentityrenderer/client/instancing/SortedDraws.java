@@ -98,6 +98,8 @@ final class SortedDraws {
 		count = 0;
 		for (int m = 0; m < meshes.size(); m++) {
 			ByteBuffer source = meshes.get(m).staging();
+			// At one distance (one text display) the glyphs go after their background.
+			long over = infos.get(m).isTextLayer() && !infos.get(m).background() ? 0x80000000L : 0L;
 			for (int i = 0; i < meshes.get(m).instanceCount(); i++) {
 				if (count == keys.length) {
 					keys = Arrays.copyOf(keys, count * 2);
@@ -115,7 +117,7 @@ final class SortedDraws {
 				int distance = Float.floatToIntBits(x * x + y * y + z * z);
 				meshOf[count] = m;
 				instanceOf[count] = i;
-				keys[count] = ((long) (Integer.MAX_VALUE - distance) << 32) | count;
+				keys[count] = ((long) (Integer.MAX_VALUE - distance) << 32) | over | count;
 				count++;
 			}
 		}
@@ -140,7 +142,7 @@ final class SortedDraws {
 		runs = 0;
 		int at = 0;
 		for (int d = 0; d < count; d++) {
-			int from = (int) keys[d];
+			int from = (int) keys[d] & 0x7FFFFFFF;
 			int m = meshOf[from];
 			if (runs == 0 || runMesh[runs - 1] != m || runLength[runs - 1] == longest) {
 				at = (at + align - 1) / align * align;

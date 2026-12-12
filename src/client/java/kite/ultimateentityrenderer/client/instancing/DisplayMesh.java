@@ -151,7 +151,9 @@ public final class DisplayMesh {
 				break;
 			}
 
-			// Half-transparent pixels need vanilla's sorting. Text keeps its own blended path.
+			// Half-transparent pixels need vanilla's sorting. So does all depth-tested text: a background (even a fully
+			// clear one) or a faint glyph writes depth, and in the unsorted batch that hid whatever was drawn later
+			// behind it. See-through text ignores depth and stays where it is.
 			// Before 26.3 a glint is a pass of its own, which only lands where its depth matches.
 			boolean glintPass = info.get().separateGlint();
 			boolean translucent = info.get().blends() && info.get().hasTexture() && !info.get().isTextLayer()
@@ -162,6 +164,7 @@ public final class DisplayMesh {
 					&& !(info.get().scroll() && info.get().emissive())
 					// A scrolling layer samples elsewhere than its captured UVs, so the breeze wind always goes sorted.
 					&& (faded || info.get().scroll() || AnimatedSpriteScan.translucent(info.get(), captured.floatData(index), vertexCount));
+			translucent |= info.get().blends() && info.get().isTextLayer() && info.get().depthTest();
 			anySorted |= translucent;
 			anyGlintPass |= glintPass;
 			// A sorted layer is drawn after the glint, which would then find no depth to match.
