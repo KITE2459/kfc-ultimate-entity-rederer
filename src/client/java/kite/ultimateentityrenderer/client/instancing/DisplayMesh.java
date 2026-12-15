@@ -293,6 +293,12 @@ public final class DisplayMesh {
 		return layers.get(index).info;
 	}
 
+	/** Whether any layer goes down the sorted draw. */
+	boolean hasSortedLayer() {
+		for (int i = 0; i < layers.size(); i++) if (layers.get(i).sorted) return true;
+		return false;
+	}
+
 	public boolean layerSorted(int index) {
 		return layers.get(index).sorted;
 	}

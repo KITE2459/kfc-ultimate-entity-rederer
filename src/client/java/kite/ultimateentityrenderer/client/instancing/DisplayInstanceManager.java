@@ -298,7 +298,13 @@ public final class DisplayInstanceManager {
 
 	private void emit(DisplayMesh mesh, PoseStack.Pose entry, int light, int overlay, int tintArgb, int backgroundTint) {
 		//? if >=26.1 {
-		if (StaticDisplays.recording()) StaticDisplays.record(mesh, entry, light, overlay, tintArgb, backgroundTint);
+		if (StaticDisplays.recording()) {
+			// Sorted layers are drawn in the order they were collected where distances tie. Replayed records are
+			// collected before live ones, so a display that switched between the two each tick swapped places with
+			// its neighbour: flicker. Anything sorted is therefore never kept.
+			if (mesh.hasSortedLayer()) StaticDisplays.refuse();
+			else StaticDisplays.record(mesh, entry, light, overlay, tintArgb, backgroundTint);
+		}
 		//?}
 		emitLayers(mesh, entry, null, 0, 0.0F, 0.0F, 0.0F, light, overlay, tintArgb, backgroundTint);
 	}

@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.9.2
+
+### Fixed
+- Half-transparent displays, text displays included, could flicker in scenes with many of them: a display reused from the last tick and one drawn again swapped places in the draw order every tick.
+
+### Notes
+- Displays with half-transparent layers (depth-tested text displays among them) are no longer covered by the static display optimisation.
+
+## 1.9.2 (한국어)
+
+### 수정
+- 반투명 디스플레이(텍스트 디스플레이 포함)가 많은 곳에서 깜빡일 수 있던 문제를 고쳤습니다. 이전 틱의 값을 재사용한 디스플레이와 새로 그린 디스플레이의 그리기 순서가 틱마다 서로 바뀌었습니다.
+
+### 참고
+- 반투명 레이어가 있는 디스플레이(벽에 가려지는 텍스트 디스플레이 포함)는 이제 정지한 디스플레이 최적화를 적용받지 않습니다.
+
 ## 1.9.1
 
 ### Fixed
