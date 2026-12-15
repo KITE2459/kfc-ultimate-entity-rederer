@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.9.3
+
+### Fixed
+- Pieces of text could go missing from a text display on a wall and change slightly with every camera movement (seen with star glyphs on 1.9.1 and 1.9.2, not on 1.9.0). Glyphs are drawn as in 1.9.0 again; only text backgrounds are drawn farthest first with the other translucent displays, which keeps the 1.9.1 fix for displays behind a translucent text display.
+
+### Notes
+- This could not be reproduced in the test scene, so the change follows from the report (fine on 1.9.0, broken from 1.9.1 on) and is not confirmed against the original scene. A half-transparent glyph in front of another display may hide it again, as on 1.9.0.
+
+## 1.9.3 (한국어)
+
+### 수정
+- 벽에 붙은 텍스트 디스플레이의 글자 일부가 사라지고 카메라를 움직일 때마다 조금씩 달라지던 문제를 고쳤습니다(별 글자에서 확인된 증상으로, 1.9.1과 1.9.2에서 생겼고 1.9.0에서는 없었습니다). 글자는 다시 1.9.0과 같은 방식으로 그리고, 텍스트 배경만 다른 반투명 디스플레이와 함께 먼 것부터 그립니다. 반투명 텍스트 디스플레이 뒤의 디스플레이가 사라지던 1.9.1의 수정은 그대로 유지됩니다.
+
+### 참고
+- 테스트 장면에서는 이 증상을 재현하지 못해서, 이번 수정은 제보 내용(1.9.0은 정상, 1.9.1부터 문제)에 근거한 것이며 원래 장면에서 해결되는지는 확인되지 않았습니다. 반투명 글자가 다른 디스플레이 앞에 있을 때 그 뒤를 다시 가릴 수 있습니다(1.9.0과 같습니다).
+
 ## 1.9.2
 
 ### Fixed
