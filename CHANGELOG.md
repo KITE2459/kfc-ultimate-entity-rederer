@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.9.4
+
+### Fixed
+- A large translucent display (a glass wall, a dimming plane) in front of a text display could hide the text's background completely, and the text with it where the background is dark, instead of tinting it. Half-transparent displays are now ordered by where their model is, not by their origin, and are drawn without writing depth, so a pair that ends up in the wrong order still blends.
+- Honey and slime blocks lost their inner cube when displayed (a paler block than in vanilla). The inner quads are drawn first now.
+
+### Notes
+- Checked against vanilla on 26.3 with a set of glass, ice, slime, honey, tinted glass and item displays in front of and behind text displays of different backgrounds, stacked and tilted glass, text over text, and large dimming planes, from three camera positions, in both transparency modes. Improved Transparency: identical. Classic: the remaining differences are small colour shifts, and cases where vanilla itself hides a display behind a text background that writes depth. Other versions are compile-checked only.
+
+## 1.9.4 (한국어)
+
+### 수정
+- 큰 반투명 디스플레이(유리 벽, 화면을 어둡게 하는 평면)가 텍스트 디스플레이 앞에 있을 때 텍스트 배경이 완전히 사라지고, 배경이 어두우면 글자까지 사라지던 문제를 고쳤습니다(살짝 비쳐 보여야 합니다). 반투명 디스플레이는 이제 기준점이 아니라 모델이 있는 위치로 순서를 정하고 깊이를 쓰지 않고 그리므로, 순서가 어긋난 경우에도 가려지지 않고 섞여 보입니다.
+- 꿀 블록과 슬라임 블록을 디스플레이로 놓으면 안쪽 상자가 사라져 바닐라보다 연하게 보이던 문제를 고쳤습니다. 안쪽 면을 먼저 그립니다.
+
+### 참고
+- 26.3에서 바닐라와 비교해 확인했습니다. 유리, 얼음, 슬라임, 꿀, 틴티드 글라스, 아이템 디스플레이를 배경이 다른 텍스트 디스플레이의 앞과 뒤에 놓은 경우, 겹쳐 쌓거나 기울인 유리, 글자 위의 글자, 큰 어두운 평면을 카메라 세 곳에서 두 투명도 모드로 봤습니다. 향상된 투명도 모드는 바닐라와 같고, 클래식 모드는 색이 조금 다른 정도입니다. 바닐라가 깊이를 쓰는 텍스트 배경 때문에 스스로 디스플레이를 가리는 경우만 다릅니다. 다른 버전은 컴파일만 확인했습니다.
+
 ## 1.9.3
 
 ### Fixed

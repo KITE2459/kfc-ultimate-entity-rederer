@@ -167,6 +167,18 @@ public final class DisplayMesh {
 					&& (faded || info.get().scroll() || AnimatedSpriteScan.translucent(info.get(), captured.floatData(index), vertexCount));
 			translucent |= info.get().blends() && info.get().isTextLayer() && info.get().background() && info.get().depthTest();
 			anySorted |= translucent;
+			RenderLayerInfo original = info.get();
+			if (translucent) {
+				info = Optional.of(original.withoutDepthWrite());
+				if (info.get() != original) {
+					compiled = DisplayPipelines.INSTANCE.get(info.get());
+					if (compiled == null) {
+						failure = "pipeline did not compile: " + captured.layer(index);
+						supported = false;
+						break;
+					}
+				}
+			}
 			anyGlintPass |= glintPass;
 			// A sorted layer is drawn after the glint, which would then find no depth to match.
 			if (anySorted && anyGlintPass) {
@@ -191,7 +203,7 @@ public final class DisplayMesh {
 			RenderCompat.PipelineHandle[] oit = null;
 			//? if >=26.3 {
 			if (translucent) {
-				oit = DisplayPipelines.INSTANCE.oit(info.get());
+				oit = DisplayPipelines.INSTANCE.oit(original);
 				if (oit == null) {
 					failure = "pipeline did not compile: " + captured.layer(index);
 					supported = false;
@@ -206,6 +218,7 @@ public final class DisplayMesh {
 					vertexCount >> 2,
 					compiled);
 			layer.sorted = translucent;
+			if (translucent && !info.get().isTextLayer()) innerFirst(layer.staging, vertexCount >> 2);
 			layer.oit = oit;
 			layers.add(layer);
 		}
@@ -275,6 +288,42 @@ public final class DisplayMesh {
 		}
 
 		return buffer.flip();
+	}
+
+	/**
+	 * Puts the quads nearest the middle of the mesh first. Vanilla sorts a translucent block's quads back to front for
+	 * every frame; one fixed order cannot do that, but it can keep a shell around a core (honey, slime) from hiding
+	 * it: the shell, drawn first, wrote depth, and the core behind it was then rejected. Quads that are equally far
+	 * (the faces of a plain cube) keep their order.
+	 */
+	private static void innerFirst(ByteBuffer vertices, int quadCount) {
+		int stride = DisplayVertexFormat.VERTEX_STRIDE;
+		float minX = Float.POSITIVE_INFINITY, minY = minX, minZ = minX;
+		float maxX = Float.NEGATIVE_INFINITY, maxY = maxX, maxZ = maxX;
+		for (int v = 0; v < quadCount * 4; v++) {
+			float x = vertices.getFloat(v * stride), y = vertices.getFloat(v * stride + 4), z = vertices.getFloat(v * stride + 8);
+			minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+			minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+			minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z);
+		}
+		float cx = (minX + maxX) * 0.5F, cy = (minY + maxY) * 0.5F, cz = (minZ + maxZ) * 0.5F;
+		long[] keys = new long[quadCount];
+		for (int q = 0; q < quadCount; q++) {
+			float x = 0.0F, y = 0.0F, z = 0.0F;
+			for (int v = 0; v < 4; v++) {
+				int at = (q * 4 + v) * stride;
+				x += vertices.getFloat(at); y += vertices.getFloat(at + 4); z += vertices.getFloat(at + 8);
+			}
+			float dx = x * 0.25F - cx, dy = y * 0.25F - cy, dz = z * 0.25F - cz;
+			// Millimetres squared: ties between equally distant faces must stay ties.
+			keys[q] = ((long) Math.round((dx * dx + dy * dy + dz * dz) * 1.0E6F) << 24) | q;
+		}
+		java.util.Arrays.sort(keys);
+		byte[] original = new byte[quadCount * 4 * stride];
+		vertices.get(0, original);
+		for (int q = 0; q < quadCount; q++) {
+			vertices.put(q * 4 * stride, original, (int) (keys[q] & 0xFFFFFF) * 4 * stride, 4 * stride);
+		}
 	}
 
 	private static byte toSignedByte(float normal) {

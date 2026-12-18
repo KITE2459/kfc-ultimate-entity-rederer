@@ -500,6 +500,18 @@ public record RenderLayerInfo(
 		return key;
 	}
 
+	/**
+	 * This layer drawn without writing depth. A sorted draw orders whole meshes by distance, not quad by quad as
+	 * vanilla does, so a wrongly ordered pair must still blend: with depth written, a glass drawn first hid the
+	 * text background behind it for good.
+	 */
+	public RenderLayerInfo withoutDepthWrite() {
+		if (depth == null || !depth.writeDepth()) return this;
+		return new RenderLayerInfo(layer, textureId, alphaCutout, alphaCutoutAfterTint, intensityTexture, cull, cardinalLighting,
+				colorTarget, RenderCompat.noDepthWrite(depth), background, emissive, noOverlay, perFaceLighting, samplerOverride,
+				glint, scroll);
+	}
+
 	/** The part of this layer that lives in a pipeline rather than in a binding. */
 	public PipelineKey pipelineKey() {
 		return new PipelineKey(

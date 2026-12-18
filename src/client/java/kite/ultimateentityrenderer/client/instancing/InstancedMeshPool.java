@@ -34,8 +34,25 @@ public final class InstancedMeshPool {
 		}
 
 		InstancedMesh mesh = InstancedMesh.upload(vertices, quadCount);
+		mesh.centreX = centre(content, 0);
+		mesh.centreY = centre(content, 4);
+		mesh.centreZ = centre(content, 8);
 		meshes.put(key, mesh);
 		return mesh;
+	}
+
+
+	/** Middle of the vertices' bounds along one axis (the position is the first 12 bytes of a vertex). */
+	private static float centre(byte[] content, int offset) {
+		java.nio.ByteBuffer view = java.nio.ByteBuffer.wrap(content).order(java.nio.ByteOrder.nativeOrder());
+		float min = Float.POSITIVE_INFINITY;
+		float max = Float.NEGATIVE_INFINITY;
+		for (int at = offset; at + 4 <= content.length; at += DisplayVertexFormat.VERTEX_STRIDE) {
+			float v = view.getFloat(at);
+			if (v < min) min = v;
+			if (v > max) max = v;
+		}
+		return min <= max ? (min + max) * 0.5F : 0.0F;
 	}
 
 	private record Key(byte[] content, int quadCount, int stateKey) {

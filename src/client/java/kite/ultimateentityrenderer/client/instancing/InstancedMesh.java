@@ -21,6 +21,8 @@ import java.nio.ByteBuffer;
  */
 public final class InstancedMesh {
 	int layerOrder;
+	// Centre of the vertex bounds (mesh space): where a sorted draw measures this mesh's distance from.
+	float centreX, centreY, centreZ;
 	private final GpuBuffer vertexBuffer;
 	private final int indexCount;
 
@@ -119,6 +121,8 @@ import java.nio.ByteBuffer;
 // instance buffer rewritten every frame), drawn with glDrawElementsInstanced. See GlBackend.
 public final class InstancedMesh {
 	int layerOrder;
+	// Centre of the vertex bounds (mesh space): where a sorted draw measures this mesh's distance from.
+	float centreX, centreY, centreZ;
 	private final int vao;
 	private final int vertexBuffer;
 	private final int instanceBuffer;

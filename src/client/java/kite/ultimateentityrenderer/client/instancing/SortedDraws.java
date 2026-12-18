@@ -100,6 +100,9 @@ final class SortedDraws {
 			ByteBuffer source = meshes.get(m).staging();
 			// At one distance (one text display) the glyphs go after their background.
 			long over = infos.get(m).isTextLayer() && !infos.get(m).background() ? 0x80000000L : 0L;
+			float cx = meshes.get(m).centreX;
+			float cy = meshes.get(m).centreY;
+			float cz = meshes.get(m).centreZ;
 			for (int i = 0; i < meshes.get(m).instanceCount(); i++) {
 				if (count == keys.length) {
 					keys = Arrays.copyOf(keys, count * 2);
@@ -109,10 +112,12 @@ final class SortedDraws {
 					runOffset = Arrays.copyOf(runOffset, count * 2);
 					runLength = Arrays.copyOf(runLength, count * 2);
 				}
-				// The translation column of the instance matrix: the camera-relative origin.
-				float x = source.getFloat(i * STRIDE + 48);
-				float y = source.getFloat(i * STRIDE + 52);
-				float z = source.getFloat(i * STRIDE + 56);
+				// The middle of the mesh, moved by the instance matrix (camera-relative, column-major): a display's own
+				// origin is a corner or an edge, which for a big glass wall is far from where the wall is seen.
+				int at = i * STRIDE;
+				float x = source.getFloat(at) * cx + source.getFloat(at + 16) * cy + source.getFloat(at + 32) * cz + source.getFloat(at + 48);
+				float y = source.getFloat(at + 4) * cx + source.getFloat(at + 20) * cy + source.getFloat(at + 36) * cz + source.getFloat(at + 52);
+				float z = source.getFloat(at + 8) * cx + source.getFloat(at + 24) * cy + source.getFloat(at + 40) * cz + source.getFloat(at + 56);
 				// A non-negative float's bits order like the float; inverted so the farthest sorts first.
 				int distance = Float.floatToIntBits(x * x + y * y + z * z);
 				meshOf[count] = m;
