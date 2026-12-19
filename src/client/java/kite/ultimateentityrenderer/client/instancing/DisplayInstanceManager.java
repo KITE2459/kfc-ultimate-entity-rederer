@@ -184,6 +184,14 @@ public final class DisplayInstanceManager {
 			EntityModelInstancing.clear();
 			//?}
 		}
+		if (cache.takeEvicted() && !wiped) {
+			// The plans may point at meshes the eviction closed.
+			//? if >=1.21.9 {
+			EntityModelInstancing.clear();
+			//?} else {
+			/*PartModelInstancing.clear();
+			*///?}
+		}
 		//? if >=1.21.9 {
 		EntityModelInstancing.beginFrame();
 		//?}

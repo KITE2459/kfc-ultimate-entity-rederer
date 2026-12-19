@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.9.6
+
+### Fixed
+- 1.9.5 only: your own model (third person) and other players or mobs could vanish while their held items still showed. When the mesh cache was full and dropped unused meshes, the model plans still pointed at the dropped ones. The plans are now dropped together with them.
+
+## 1.9.6 (한국어)
+
+### 수정
+- 1.9.5에서만 생기던 문제: 3인칭에서 내 모습이나 다른 플레이어·몹이 안 보이고 들고 있는 아이템만 보이던 문제를 고쳤습니다. 메시 캐시가 가득 차서 안 쓰는 메시를 버릴 때, 엔티티 모델 계획이 버려진 메시를 계속 가리키고 있었습니다. 이제 함께 버립니다.
+
 ## 1.9.5
 
 ### Fixed

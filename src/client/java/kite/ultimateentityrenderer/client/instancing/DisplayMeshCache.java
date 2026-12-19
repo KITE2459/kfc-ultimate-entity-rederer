@@ -356,6 +356,7 @@ public final class DisplayMeshCache {
 			it.remove();
 		}
 		evictions++;
+		evictedNow = true;
 		for (DisplayMesh mesh : activeLastFrame) mesh.beginFrame();
 		return false;
 	}
@@ -368,6 +369,14 @@ public final class DisplayMeshCache {
 	private boolean clearRequested;
 	private boolean evictRequested;
 	private long evictions;
+	private boolean evictedNow;
+
+	/** True once after an eviction: what holds meshes (model plans) must drop them. */
+	public boolean takeEvicted() {
+		boolean e = evictedNow;
+		evictedNow = false;
+		return e;
+	}
 
 	public long evictions() {
 		return evictions;
