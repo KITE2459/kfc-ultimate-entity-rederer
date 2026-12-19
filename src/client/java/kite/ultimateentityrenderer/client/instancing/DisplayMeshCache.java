@@ -104,7 +104,7 @@ public final class DisplayMeshCache {
 		// submitted this frame, leaving displays that were counted as drawn pointing at vertex
 		// arrays the driver no longer knows. The cache runs slightly over for the rest of the frame
 		// instead, and is emptied at the start of the next one.
-		if (meshes.size() >= cfg.maxMeshes) clearRequested = true;
+		if (meshes.size() >= cfg.maxMeshes) evictRequested = true;
 
 		DisplayMesh built = build(key, capture, normalizer, filter, cfg.maxVerticesPerMesh);
 
@@ -339,9 +339,24 @@ public final class DisplayMeshCache {
 			return true;
 		}
 
-		for (DisplayMesh mesh : activeLastFrame) {
-			mesh.beginFrame();
+		if (evictRequested) evictRequested = false;
+		else {
+			for (DisplayMesh mesh : activeLastFrame) mesh.beginFrame();
+			return false;
 		}
+		// Over budget: drop what last frame did not draw and keep the rest, so displays that stay put keep
+		// their meshes (and the static records that point at them). A whole wipe here made every static
+		// display redo itself at once, which showed as a flicker whenever some key kept changing.
+		java.util.Set<DisplayMesh> keep = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+		keep.addAll(activeLastFrame);
+		for (var it = meshes.values().iterator(); it.hasNext();) {
+			DisplayMesh mesh = it.next();
+			if (mesh == UNSUPPORTED || keep.contains(mesh)) continue;
+			mesh.close();
+			it.remove();
+		}
+		evictions++;
+		for (DisplayMesh mesh : activeLastFrame) mesh.beginFrame();
 		return false;
 	}
 
@@ -351,6 +366,12 @@ public final class DisplayMeshCache {
 	}
 
 	private boolean clearRequested;
+	private boolean evictRequested;
+	private long evictions;
+
+	public long evictions() {
+		return evictions;
+	}
 	private String buildFailure = "";
 
 

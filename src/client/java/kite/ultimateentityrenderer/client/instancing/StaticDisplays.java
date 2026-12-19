@@ -137,6 +137,8 @@ public final class StaticDisplays {
 	/** What vanilla's own visibility test would have said, then whether the record is fresh enough. */
 	private static int decide(Entry entry) {
 		if (entry.generation != generation) return REDO;
+		// A mesh the cache evicted since is closed.
+		for (int i = 0; i < entry.count; i++) if (!entry.meshes[i].isSupported()) return REDO;
 
 		double dx = entry.x - camX;
 		double dy = entry.y - camY;

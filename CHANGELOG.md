@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.9.5
+
+### Fixed
+- Displays could flicker every so often, at irregular intervals and even when standing still, and turning off static display reuse stopped it. When many displays had item or text data that changes while the picture stays the same (a counter in the item's data, for example), the mesh cache filled up again and again and was then emptied completely, so every kept static display had to be redone at once. Past the limit the cache now drops only the meshes that were not drawn last frame, and a static display whose mesh was dropped is redone by itself.
+- Player heads whose skin never loads (a head with no profile) are still tried again now and then; this is unchanged, only noted here as the other source of rebuilds seen while checking.
+
+## 1.9.5 (한국어)
+
+### 수정
+- 디스플레이가 불규칙한 간격으로, 가만히 서 있어도 깜빡이던 문제를 고쳤습니다(정지한 디스플레이 재사용을 끄면 사라지던 증상). 아이템 데이터 등이 계속 달라지지만 모양은 같은 디스플레이가 많으면 메시 캐시가 계속 가득 차서 통째로 비워졌고, 그때마다 재사용 중이던 모든 정지 디스플레이가 한꺼번에 다시 만들어졌습니다. 이제 한도를 넘으면 직전 프레임에 그려지지 않은 메시만 버리고, 메시가 버려진 정지 디스플레이는 그것만 다시 만듭니다.
+- 스킨이 끝내 불러와지지 않는 플레이어 머리(프로필 없는 머리)는 이전처럼 가끔 다시 시도합니다. 확인 중 본 또 다른 재생성 원인이라 적어 둡니다.
+
 ## 1.9.4
 
 ### Fixed
