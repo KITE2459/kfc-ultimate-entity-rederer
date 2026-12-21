@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.9.7
+
+### Added
+- Minecraft 26.4.1 is supported (the same build as 26.4; all mixin targets checked against 26.4.1).
+
+## 1.9.7 (한국어)
+
+### 추가
+- 마인크래프트 26.4.1을 지원합니다(26.4와 같은 빌드이며, 믹스인 대상은 26.4.1 기준으로 모두 확인했습니다).
+
 ## 1.9.6
 
 ### Fixed

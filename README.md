@@ -7,7 +7,7 @@
 <a id="한국어"></a>
 ## 🇰🇷 한국어
 
-**엔티티가 많은 장면의 렌더링을 크게 빠르게 해 주는 클라이언트 전용 Fabric 모드입니다.** 파일 하나로 **1.21부터 26.4까지** 모든 버전을 지원합니다.
+**엔티티가 많은 장면의 렌더링을 크게 빠르게 해 주는 클라이언트 전용 Fabric 모드입니다.** 파일 하나로 **1.21부터 26.4.1까지** 모든 버전을 지원합니다.
 
 디스플레이 엔티티, 아이템 액자, 떨어진 아이템, 몹이 한곳에 많이 모이면(건축물, 맵아트, 홀로그램, 로비, 농장) 보통 FPS가 크게 떨어집니다. 바닐라는 엔티티를 매 프레임 하나씩 따로 그리기 때문입니다. 이 모드는 같은 모델끼리 묶어 GPU가 몇 번의 호출로 한꺼번에 그리게 합니다.
 
@@ -142,7 +142,7 @@
 <a id="english"></a>
 ## 🇺🇸 English
 
-**Client-side Fabric mod that makes entity-heavy scenes render much faster.** One jar covers every version from **1.21 to 26.4**.
+**Client-side Fabric mod that makes entity-heavy scenes render much faster.** One jar covers every version from **1.21 to 26.4.1**.
 
 Lots of display entities, item frames, dropped items or mobs in one place (builds, map art, holograms, lobbies, farms) usually make FPS collapse. Vanilla draws each entity one by one, every frame. This mod draws all copies of the same model together on the GPU in a few calls.
 

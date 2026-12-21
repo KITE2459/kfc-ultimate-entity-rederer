@@ -21,7 +21,7 @@ stonecutter {
             .buildscript("build-26x.gradle.kts")
 
         // 26.4 needs a newer Loom (1.17 cannot read its Java runtime string; 1.19 in turn breaks 26.1 and 26.1.1).
-        versions("26.4")
+        versions("26.4", "26.4.1")
             .buildscript("build-264.gradle.kts")
 
         // The version the working tree is written for: 26.3 is where the whole mod lives.
