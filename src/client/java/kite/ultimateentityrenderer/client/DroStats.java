@@ -138,13 +138,17 @@ public final class DroStats {
 	private static int staticRedone;
 
 	/** Written by the static displays once per frame: drawn from a kept record, and sent through vanilla again. */
-	public static void staticDisplays(int reused, int redone) {
+	private static String staticRefusals = "";
+
+	public static void staticDisplays(int reused, int redone, String refusals) {
+		staticRefusals = refusals;
 		staticReused = reused;
 		staticRedone = redone;
 	}
 
 	public static String staticLine() {
-		return String.format("[UER] static displays: %d from kept records, %d redone", staticReused, staticRedone);
+		return String.format("[UER] static displays: %d from kept records, %d redone", staticReused, staticRedone)
+				+ (staticRefusals.isEmpty() ? "" : " | cannot keep:" + staticRefusals);
 	}
 
 	public static String placedLine() {

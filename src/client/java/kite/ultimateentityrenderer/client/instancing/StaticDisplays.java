@@ -12,6 +12,7 @@ import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.state.DisplayEntityRenderState;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.vehicle.minecart.AbstractMinecart;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix3f;
@@ -29,10 +30,10 @@ import java.util.Iterator;
  * {@link Filter} keeps the entity away from vanilla's loop and the stored records are written again with
  * only the camera-relative offset recomputed.
  *
- * <p>What lets a record be kept (see {@link #eligible}): the display does not move or turn, its transformation
+ * <p>What lets a record be kept (see {@link #eligible}): the display does not turn (it may move: the record is moved with it), its transformation
  * is not interpolating, it faces a fixed way (a billboard follows the camera), and it has nothing vanilla draws
  * besides the mesh (name tag, shadow, flame, leash, outline). What drops it again: any tracked-data update
- * and, once the display has ticked, the render state that update feeds; any move, turn or removal (see
+ * and, once the display has ticked, the render state that update feeds; any turn or removal (see
  * {@code EntityStaticMixin}); a wiped mesh cache. Light is the one input nothing announces, so a record is
  * redone when it is a tick old, a few hundred a frame so the work spreads out instead of landing all at once.
  */
@@ -44,7 +45,8 @@ public final class StaticDisplays {
 	public static final class Entry {
 		long generation;
 		long tick;
-		/** The position the render state was extracted at. */
+		Entity entity;
+		/** Where the display is drawn: where it was extracted, moved along with the entity since. */
 		double x, y, z;
 		boolean culled;
 		AABB box;
@@ -65,8 +67,9 @@ public final class StaticDisplays {
 
 	private static final int FLOATS = 25;
 	private static final int INTS = 4;
-	/** An entry this many ticks old is redone whatever the budget says. */
-	private static final long MAX_AGE = 2L;
+	/** Light is the one input nothing announces: a record is redone about every half second, and by this age whatever. */
+	private static final long MAX_AGE = 20L;
+	private static final float REFRESH_TICKS = 10.0F;
 
 	// ------------------------------------------------------------------ the frame
 
@@ -75,7 +78,8 @@ public final class StaticDisplays {
 	private static Frustum frustum;
 	private static Sections sections;
 	private static long now;
-	private static int budget;
+	private static float budget;
+	private static float partial;
 	private static long generation;
 	private static int lastReused = 64;
 
@@ -86,7 +90,8 @@ public final class StaticDisplays {
 	private static final Filter FILTER = new Filter();
 
 	/** Start of the entity loop in vanilla's extraction. */
-	public static void beginExtract(Vec3 camera, Frustum cullFrustum, Sections sectionCheck, long gameTime) {
+	public static void beginExtract(
+			Vec3 camera, Frustum cullFrustum, Sections sectionCheck, long gameTime, float partialTick, float deltaTicks) {
 		java.util.Arrays.fill(pending, 0, pendingCount, null);
 		pendingCount = 0;
 		refreshed = 0;
@@ -99,8 +104,9 @@ public final class StaticDisplays {
 		sections = sectionCheck;
 		now = gameTime;
 		generation = DisplayInstancing.manager().cache().generation();
-		// A tick's worth of entries spread over the frames of that tick; a floor so a small scene still catches up.
-		budget = Math.max(64, lastReused / 6);
+		partial = partialTick;
+		// By time passed, not by frame, so a slow frame rate does not redo more of the scene each frame.
+		budget = Math.max(16.0F, lastReused * Math.min(deltaTicks, REFRESH_TICKS) / REFRESH_TICKS);
 	}
 
 	public static Iterable<Entity> filter(Iterable<Entity> all) {
@@ -119,7 +125,7 @@ public final class StaticDisplays {
 		int reused = pendingCount;
 		if (active && manager.isCollecting()) {
 			for (int i = 0; i < reused; i++) manager.emitStatic(pending[i], camX, camY, camZ);
-			DroStats.staticDisplays(reused, refreshed);
+			DroStats.staticDisplays(reused, refreshed, takeRefusals());
 		} else {
 			// Nothing will draw them this frame; the entities were not extracted either, so they are simply missing.
 			pendingCount = 0;
@@ -136,10 +142,11 @@ public final class StaticDisplays {
 
 	/** What vanilla's own visibility test would have said, then whether the record is fresh enough. */
 	private static int decide(Entry entry) {
-		if (entry.generation != generation) return REDO;
+		if (entry.generation != generation || entry.entity.getVehicle() instanceof AbstractMinecart) return REDO;
 		// A mesh the cache evicted since is closed.
 		for (int i = 0; i < entry.count; i++) if (!entry.meshes[i].isSupported()) return REDO;
 
+		follow(entry);
 		double dx = entry.x - camX;
 		double dy = entry.y - camY;
 		double dz = entry.z - camZ;
@@ -150,11 +157,33 @@ public final class StaticDisplays {
 
 		long age = now - entry.tick;
 		if (age == 0L) return REUSE;
-		if (age > MAX_AGE || budget-- > 0) {
+		if (age > MAX_AGE || budget-- > 0.0F) {
 			refreshed++;
 			return REDO;
 		}
 		return REUSE;
+	}
+
+	/**
+	 * A record is relative to the entity, so a display that only moves (riding something, teleported) is drawn
+	 * where it is now, the position extraction would have taken, without being extracted again.
+	 */
+	private static void follow(Entry entry) {
+		Entity entity = entry.entity;
+		double x = entity.getX();
+		double y = entity.getY();
+		double z = entity.getZ();
+		if (entity.xOld != x) x = entity.xOld + (x - entity.xOld) * partial;
+		if (entity.yOld != y) y = entity.yOld + (y - entity.yOld) * partial;
+		if (entity.zOld != z) z = entity.zOld + (z - entity.zOld) * partial;
+		if (x == entry.x && y == entry.y && z == entry.z) return;
+		if (entry.culled) entry.box = entry.box.move(x - entry.x, y - entry.y, z - entry.z);
+		entry.x = x;
+		entry.y = y;
+		entry.z = z;
+		entry.bx = entity.blockPosition().getX();
+		entry.by = entity.blockPosition().getY();
+		entry.bz = entity.blockPosition().getZ();
 	}
 
 	private static final class Filter implements Iterable<Entity>, Iterator<Entity> {
@@ -204,19 +233,36 @@ public final class StaticDisplays {
 	/** Whether what is about to be drawn for this display is a pure function of things that announce their changes. */
 	public static boolean eligible(Display entity, DisplayEntityRenderState state) {
 		if (!active) return false;
+		int why = whyNot(entity, state);
+		if (why < 0) return true;
+		refusedNow[why]++;
+		return false;
+	}
+
+	private static final String[] REASONS = {
+			"interpolating", "facing camera", "glow/name/leash/fire", "shadow", "in a minecart", "turning"};
+	private static final int[] refusedNow = new int[REASONS.length];
+
+	private static int whyNot(Display entity, DisplayEntityRenderState state) {
 		Display.RenderState render = state.renderState;
-		return render != null
-				&& state.interpolationProgress == 1.0F
-				&& render.billboardConstraints() == Display.BillboardConstraints.FIXED
-				&& state.outlineColor == 0
-				&& state.nameTag == null
-				&& state.leashStates == null
-				&& state.passengerOffset == null
-				&& !state.displayFireAnimation
-				&& state.shadowPieces.isEmpty()
-				&& !entity.isPassenger()
-				&& entity.xOld == entity.getX() && entity.yOld == entity.getY() && entity.zOld == entity.getZ()
-				&& entity.yRotO == entity.getYRot() && entity.xRotO == entity.getXRot();
+		if (render == null || state.interpolationProgress != 1.0F) return 0;
+		if (render.billboardConstraints() != Display.BillboardConstraints.FIXED) return 1;
+		if (state.outlineColor != 0 || state.nameTag != null || state.leashStates != null || state.displayFireAnimation) return 2;
+		if (!state.shadowPieces.isEmpty()) return 3;
+		// A minecart's new movement offsets its riders by something a moved record would not have.
+		if (state.passengerOffset != null || entity.getVehicle() instanceof AbstractMinecart) return 4;
+		if (entity.yRotO != entity.getYRot() || entity.xRotO != entity.getXRot()) return 5;
+		return -1;
+	}
+
+	/** Why this frame's extracted displays could not be kept, or "" when all could. Starts the count over. */
+	private static String takeRefusals() {
+		StringBuilder line = new StringBuilder();
+		for (int i = 0; i < REASONS.length; i++) {
+			if (refusedNow[i] > 0) line.append(' ').append(REASONS[i]).append(' ').append(refusedNow[i]);
+		}
+		java.util.Arrays.fill(refusedNow, 0);
+		return line.toString();
 	}
 
 	// ------------------------------------------------------------------ recording
@@ -310,6 +356,7 @@ public final class StaticDisplays {
 
 		entry.generation = DisplayInstancing.manager().cache().generation();
 		entry.tick = entity.level().getGameTime();
+		entry.entity = entity;
 		entry.x = state.x;
 		entry.y = state.y;
 		entry.z = state.z;

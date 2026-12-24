@@ -34,6 +34,9 @@ public final class DisplayCulling {
 	 * a transformation for every display on every frame. If the accessor mixin ever fails to apply
 	 * the radius falls back to "effectively always visible" instead of crashing.
 	 */
+	/** How long a radius is reused when nothing announced a change. */
+	private static final long BOX_TICKS = 10L;
+
 	private static final EntityDataAccessor<Vector3fc> TRANSLATION;
 	private static final EntityDataAccessor<Vector3fc> SCALE;
 
@@ -70,16 +73,21 @@ public final class DisplayCulling {
 		DroCullRadiusHolder holder = entity instanceof DroCullRadiusHolder h ? h : null;
 		if (holder != null) {
 			DroCullRadiusHolder.BoxMemo memo = holder.dro$getBoxMemo();
-			if (memo != null && memo.tick() == now && memo.x() == x && memo.y() == y && memo.z() == z) {
-				return memo.box();
+			// Redone now and then all the same, for the slow shrink of the radius.
+			if (memo != null && now - memo.tick() >= 0L && now - memo.tick() < BOX_TICKS) {
+				if (memo.x() == x && memo.y() == y && memo.z() == z) return memo.box();
+				return store(holder, memo.radius(), memo.tick(), x, y, z);
 			}
 		}
 
 		DroConfig.Culling cfg = DroConfig.get().culling;
 		double radius = stickyRadius(entity, cfg, now) + cfg.margin;
-		AABB box = new AABB(x - radius, y - radius, z - radius, x + radius, y + radius, z + radius);
+		return store(holder, radius, now, x, y, z);
+	}
 
-		if (holder != null) holder.dro$setBoxMemo(new DroCullRadiusHolder.BoxMemo(box, now, x, y, z));
+	private static AABB store(DroCullRadiusHolder holder, double radius, long tick, double x, double y, double z) {
+		AABB box = new AABB(x - radius, y - radius, z - radius, x + radius, y + radius, z + radius);
+		if (holder != null) holder.dro$setBoxMemo(new DroCullRadiusHolder.BoxMemo(box, tick, x, y, z, radius));
 		return box;
 	}
 

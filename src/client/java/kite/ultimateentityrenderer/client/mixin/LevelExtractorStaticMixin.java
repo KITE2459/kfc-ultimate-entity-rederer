@@ -56,7 +56,8 @@ public abstract class LevelExtractorStaticMixin implements StaticDisplays.Sectio
 		//? if >=26.3 {
 		dro$fade = Util.toMillis((Double) minecraft.options.chunkSectionFadeInTime().get());
 		//?}
-		StaticDisplays.beginExtract(camera.position(), frustum, this, level == null ? 0L : level.getGameTime());
+		StaticDisplays.beginExtract(camera.position(), frustum, this, level == null ? 0L : level.getGameTime(),
+				deltaTracker.getGameTimeDeltaPartialTick(true), deltaTracker.getGameTimeDeltaTicks());
 	}
 
 	@WrapOperation(

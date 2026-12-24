@@ -27,11 +27,10 @@ public interface DroCullRadiusHolder {
 	void dro$setMeasuredRadius(float radius);
 
 	/**
-	 * The box computed for this display, kept for the rest of the tick it was computed in. Everything
-	 * it depends on - tracked data, position, the radius decay - only changes per tick, but the box is
-	 * asked for every frame.
+	 * The box last computed for this display. Its radius comes from tracked data and the measured geometry, both of
+	 * which drop the memo when they change, so a display that only moves reuses the radius.
 	 */
-	record BoxMemo(net.minecraft.world.phys.AABB box, long tick, double x, double y, double z) {
+	record BoxMemo(net.minecraft.world.phys.AABB box, long tick, double x, double y, double z, double radius) {
 	}
 
 	BoxMemo dro$getBoxMemo();

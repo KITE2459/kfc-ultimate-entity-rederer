@@ -1,5 +1,9 @@
 package kite.ultimateentityrenderer.client.mixin;
 
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.At;
+import net.minecraft.network.syncher.EntityDataAccessor;
 import kite.ultimateentityrenderer.client.duck.DroCullRadiusHolder;
 import net.minecraft.world.entity.Display;
 import org.spongepowered.asm.mixin.Mixin;
@@ -36,7 +40,9 @@ public abstract class DisplayEntityMixin implements DroCullRadiusHolder {
 	public void dro$setMeasuredRadius(float radius) {
 		// Only ever grows: a display can swap to a smaller model, but shrinking the box in step
 		// would risk culling it during the frame the swap lands.
-		if (radius > dro$measuredRadius) dro$measuredRadius = radius;
+		if (radius <= dro$measuredRadius) return;
+		dro$measuredRadius = radius;
+		dro$boxMemo = null;
 	}
 
 	@Unique
@@ -60,5 +66,11 @@ public abstract class DisplayEntityMixin implements DroCullRadiusHolder {
 	@Override
 	public void dro$setCullRadiusTime(long time) {
 		this.dro$cullRadiusTime = time;
+	}
+
+	/** A new transformation or line width is a new culling radius. */
+	@Inject(method = "onSyncedDataUpdated(Lnet/minecraft/network/syncher/EntityDataAccessor;)V", at = @At("HEAD"), require = 0)
+	private void dro$dataChanged(EntityDataAccessor<?> accessor, CallbackInfo ci) {
+		dro$boxMemo = null;
 	}
 }

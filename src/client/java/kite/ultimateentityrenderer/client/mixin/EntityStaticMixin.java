@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * Keeps what {@link StaticDisplays} recorded for a display on the display itself, and drops it the moment
  * anything it was recorded from may have changed: tracked data (and, once the display's own tick has applied
- * it, the render state that data feeds), position, rotation, removal.
+ * it, the render state that data feeds), rotation, removal. A move keeps it: the record is drawn where the entity is.
  */
 @Mixin(Entity.class)
 public abstract class EntityStaticMixin implements DroStaticHolder {
@@ -48,12 +48,6 @@ public abstract class EntityStaticMixin implements DroStaticHolder {
 	private void dro$dataChanged(EntityDataAccessor<?> accessor, CallbackInfo ci) {
 		dro$entry = null;
 		dro$dataPending = true;
-	}
-
-	@Inject(method = "setPosRaw(DDD)V", at = @At("HEAD"), require = 0)
-	private void dro$moved(double x, double y, double z, CallbackInfo ci) {
-		Entity self = (Entity) (Object) this;
-		if (dro$entry != null && (x != self.getX() || y != self.getY() || z != self.getZ())) dro$entry = null;
 	}
 
 	@Inject(method = "setYRot(F)V", at = @At("HEAD"), require = 0)

@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.9.9
+
+### Improved
+- Static display reuse (26.1 and newer) now covers displays that move without turning, including ones riding another entity: what was kept is drawn where the display is now. 10000 riding displays on moving entities (26.4.1 test scene): 42 fps before, 89 after, 21 in vanilla. Displays riding a minecart are still processed every frame.
+- Kept displays are refreshed about every half second instead of every few frames. Light on a kept display can therefore follow a change up to a second late.
+- The culling box radius is worked out again only when the display's data changes (or every 10 ticks), not every tick.
+
+### Added
+- The F3 static display line now says how many displays could not be kept, and why (interpolating, facing camera, shadow, riding, moving, ...).
+
+## 1.9.9 (한국어)
+
+### 개선
+- 정지 디스플레이 재사용(26.1 이상)이 회전하지 않고 움직이는 디스플레이, 즉 다른 엔티티에 올라탄 것도 처리합니다. 만들어 둔 것을 지금 위치에 그립니다. 움직이는 엔티티에 올라탄 디스플레이 1만 개(26.4.1 시험 장면): 42fps → 89fps (바닐라 21). 마인카트에 탄 디스플레이는 이전처럼 매 프레임 처리합니다.
+- 재사용 중인 디스플레이는 몇 프레임마다가 아니라 약 0.5초마다 갱신합니다. 그래서 재사용 중인 디스플레이의 밝기는 주변 변화를 최대 1초 늦게 따라갈 수 있습니다.
+- 컬링 상자의 반지름은 매 틱이 아니라 디스플레이 데이터가 바뀔 때(또는 10틱마다)만 다시 계산합니다.
+
+### 추가
+- F3의 정지 디스플레이 줄에 재사용하지 못한 디스플레이가 몇 개이고 왜인지 보이게 했습니다(보간 중, 카메라를 향함, 그림자, 올라탐, 움직임 등).
+
 ## 1.9.8
 
 ### Fixed

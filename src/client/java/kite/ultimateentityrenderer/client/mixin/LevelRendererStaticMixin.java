@@ -37,7 +37,8 @@ public abstract class LevelRendererStaticMixin implements StaticDisplays.Section
 
 	@Inject(method = EXTRACT, at = @At("HEAD"))
 	private void dro$begin(Camera camera, Frustum frustum, DeltaTracker deltaTracker, LevelRenderState output, CallbackInfo ci) {
-		StaticDisplays.beginExtract(camera.position(), frustum, this, level == null ? 0L : level.getGameTime());
+		StaticDisplays.beginExtract(camera.position(), frustum, this, level == null ? 0L : level.getGameTime(),
+				deltaTracker.getGameTimeDeltaPartialTick(true), deltaTracker.getGameTimeDeltaTicks());
 	}
 
 	@WrapOperation(
