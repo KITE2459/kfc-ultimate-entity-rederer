@@ -93,6 +93,43 @@ final class SortedDraws {
 		oitPipelines.add(oit);
 	}
 
+	/** Squared distances this many float steps apart are one distance: a replayed record rounds differently. */
+	private static final long TIE = 16L << 32;
+
+	/**
+	 * Gives instances at one distance an order that does not depend on when they were collected. Static records
+	 * are collected before live ones, so two coincident displays would otherwise swap places from tick to tick.
+	 */
+	// ponytail: insertion sort, quadratic in the number of displays at exactly one distance; use a full sort if seen.
+	private void orderTies() {
+		for (int i = 1; i < count; i++) {
+			long key = keys[i];
+			int j = i;
+			while (j > 0 && (key >>> 32) - (keys[j - 1] >>> 32) <= (TIE >>> 32) && after(keys[j - 1], key)) {
+				keys[j] = keys[j - 1];
+				j--;
+			}
+			keys[j] = key;
+		}
+	}
+
+	/** Whether {@code a} belongs after {@code b} at the same distance: glyphs last, then by mesh and record. */
+	private boolean after(long a, long b) {
+		long over = (a & 0x80000000L) - (b & 0x80000000L);
+		if (over != 0L) return over > 0L;
+		int fromA = (int) a & 0x7FFFFFFF;
+		int fromB = (int) b & 0x7FFFFFFF;
+		InstancedMesh meshA = meshes.get(meshOf[fromA]);
+		InstancedMesh meshB = meshes.get(meshOf[fromB]);
+		int by = Integer.compare(System.identityHashCode(meshA), System.identityHashCode(meshB));
+		// Everything behind the pose matrix: normals, light, overlay and tints.
+		for (int at = 64; by == 0 && at < STRIDE; at += 4) {
+			by = Integer.compare(meshA.staging().getInt(instanceOf[fromA] * STRIDE + at),
+					meshB.staging().getInt(instanceOf[fromB] * STRIDE + at));
+		}
+		return by > 0;
+	}
+
 	/** @return this frame's instance records in draw order, to be uploaded as one buffer */
 	ByteBuffer sort() {
 		count = 0;
@@ -127,6 +164,7 @@ final class SortedDraws {
 			}
 		}
 		Arrays.sort(keys, 0, count);
+		orderTies();
 
 		//? if >=26.2 {
 		int align = 1;

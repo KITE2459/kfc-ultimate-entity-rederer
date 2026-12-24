@@ -156,7 +156,9 @@ public final class DisplayInstanceManager {
 
 		// Budgeted against the pool rather than the key count: one DisplayMesh can hold several
 		// pooled meshes, and the pool is what owns the GPU buffers.
-		if (meshPool.size() >= DroConfig.get().instancing.maxMeshes) {
+		// Only what last frame did not draw counts: a scene showing more distinct meshes than the limit would
+		// otherwise be wiped and captured again every frame.
+		if (meshPool.size() - drawItemCount >= DroConfig.get().instancing.maxMeshes) {
 			cache.requestClear();
 		}
 
@@ -230,11 +232,29 @@ public final class DisplayInstanceManager {
 				cache.countFallback(key);
 				return KNOWN_DECLINED;
 			}
+			if (leftToVanilla(key, mesh)) return KNOWN_DECLINED;
 			emit(mesh, entry, light, overlay, tintArgb, backgroundTint);
 			return KNOWN_INSTANCED;
 		} finally {
 			DroProfiler.end(DroProfiler.Section.SUBMIT, profileStart);
 		}
+	}
+
+	/**
+	 * A text only one display shows is left to vanilla: it would be a draw call of its own (and a sorted one, for
+	 * the background), while vanilla batches every text into a few. 3000 different texts: 87 fps instanced,
+	 * 165 vanilla; 3000 displays of ten texts: 287 against 159.
+	 */
+	private boolean leftToVanilla(DisplayMeshKey key, DisplayMesh mesh) {
+		//? if >=26.1 {
+		if (!(key instanceof DisplayMeshKey.TextContent) || mesh.countUse(beginFrameCalls)) return false;
+		// Listed as in use although nothing is drawn, or the cache would evict it and capture it again.
+		if (mesh.markActive()) active.add(mesh);
+		return true;
+		//?} else {
+		/*// Before 26.1 vanilla would draw it ahead of our instances, which then fail the depth test behind it.
+		return false;
+		*///?}
 	}
 
 	public boolean submit(
@@ -277,6 +297,7 @@ public final class DisplayInstanceManager {
 				return false;
 			}
 
+			if (leftToVanilla(key, mesh)) return false;
 			emit(mesh, entry, light, overlay, tintArgb, backgroundTint);
 			return true;
 		} finally {
@@ -307,11 +328,7 @@ public final class DisplayInstanceManager {
 	private void emit(DisplayMesh mesh, PoseStack.Pose entry, int light, int overlay, int tintArgb, int backgroundTint) {
 		//? if >=26.1 {
 		if (StaticDisplays.recording()) {
-			// Sorted layers are drawn in the order they were collected where distances tie. Replayed records are
-			// collected before live ones, so a display that switched between the two each tick swapped places with
-			// its neighbour: flicker. Anything sorted is therefore never kept.
-			if (mesh.hasSortedLayer()) StaticDisplays.refuse();
-			else StaticDisplays.record(mesh, entry, light, overlay, tintArgb, backgroundTint);
+			StaticDisplays.record(mesh, entry, light, overlay, tintArgb, backgroundTint);
 		}
 		//?}
 		emitLayers(mesh, entry, null, 0, 0.0F, 0.0F, 0.0F, light, overlay, tintArgb, backgroundTint);
@@ -328,6 +345,7 @@ public final class DisplayInstanceManager {
 		float rz = (float) (entry.z - camZ);
 		for (int i = 0; i < entry.count; i++) {
 			int at = i * 4;
+			entry.meshes[i].countUse(beginFrameCalls);
 			emitLayers(entry.meshes[i], null, entry.floats, i * 25, rx, ry, rz,
 					entry.ints[at], entry.ints[at + 1], entry.ints[at + 2], entry.ints[at + 3]);
 		}

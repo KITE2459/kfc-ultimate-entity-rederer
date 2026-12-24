@@ -223,7 +223,6 @@ public final class StaticDisplays {
 
 	private static boolean recording;
 	private static boolean instanced;
-	private static boolean refused;
 	private static double recordX, recordY, recordZ;
 	private static int recordCount;
 	private static float[] recordFloats = new float[FLOATS * 4];
@@ -240,7 +239,6 @@ public final class StaticDisplays {
 		recording = carried.dro$eligible() && carried.dro$entity() != null;
 		if (!recording) return;
 		instanced = false;
-		refused = false;
 		recordCount = 0;
 		recordX = state.x;
 		recordY = state.y;
@@ -250,11 +248,6 @@ public final class StaticDisplays {
 	/** The display's mesh went down the instanced path; if it did not, vanilla drew something and nothing may be kept. */
 	public static void instanced() {
 		instanced = true;
-	}
-
-	/** The display drew something that may not be replayed. */
-	static void refuse() {
-		refused = true;
 	}
 
 	/** One instance written for the display being recorded. */
@@ -304,7 +297,7 @@ public final class StaticDisplays {
 
 	/** Whether the display just submitted drew entirely through instances that can be written again. */
 	public static boolean recordingValid() {
-		return recording && instanced && !refused && recordCount > 0;
+		return recording && instanced && recordCount > 0;
 	}
 
 	/** Keeps what was recorded on the entity. {@code box} is what vanilla's frustum test would use, or null for none. */

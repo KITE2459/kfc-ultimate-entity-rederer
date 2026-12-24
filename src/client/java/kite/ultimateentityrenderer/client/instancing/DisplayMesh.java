@@ -343,12 +343,6 @@ public final class DisplayMesh {
 		return layers.get(index).info;
 	}
 
-	/** Whether any layer goes down the sorted draw. */
-	boolean hasSortedLayer() {
-		for (int i = 0; i < layers.size(); i++) if (layers.get(i).sorted) return true;
-		return false;
-	}
-
 	public boolean layerSorted(int index) {
 		return layers.get(index).sorted;
 	}
@@ -428,6 +422,20 @@ public final class DisplayMesh {
 	 * draw list - resetting them from here would zero a shared mesh partway through a frame, after
 	 * some displays had already written into it.
 	 */
+	private long useFrame;
+	private int uses, lastUses;
+
+	/** Counts one display showing this mesh in frame {@code frame}; true when more than one did last frame. */
+	boolean countUse(long frame) {
+		if (useFrame != frame) {
+			lastUses = useFrame == frame - 1 ? uses : 0;
+			useFrame = frame;
+			uses = 0;
+		}
+		uses++;
+		return lastUses > 1;
+	}
+
 	public void beginFrame() {
 		active = false;
 	}

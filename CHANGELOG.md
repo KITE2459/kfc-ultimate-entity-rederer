@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.9.8
+
+### Fixed
+- With more than 2048 different meshes on screen (many text displays, for example) every mesh was thrown away and built again every frame: 3000 text displays ran at 14 fps. The limit now counts only meshes that are not being drawn.
+- On 26.1 and newer, a text that only one display shows is now drawn by vanilla: instancing it cost a draw call per display and was slower than vanilla. Texts shown by two or more displays are still instanced.
+
+### Improved
+- Half-transparent displays (glass, ice, slime, text backgrounds) are kept by static display reuse again (26.1 and newer). Displays at exactly one distance are now ordered by what they are, not by when they were collected, so the flicker that had them excluded in 1.9.2 does not return.
+
+## 1.9.8 (한국어)
+
+### 수정
+- 화면에 서로 다른 메시가 2048개를 넘으면(텍스트 디스플레이가 많은 경우 등) 매 프레임 전부 버리고 다시 만들던 문제를 고쳤습니다. 텍스트 3000개에서 14fps였습니다. 이제 한도는 그려지지 않는 메시에만 적용합니다.
+- 26.1 이상에서 디스플레이 하나만 쓰는 텍스트는 바닐라가 그립니다. 인스턴싱하면 디스플레이마다 드로우 콜이 생겨 바닐라보다 느렸습니다. 두 개 이상이 같은 텍스트를 쓰면 계속 인스턴싱합니다.
+
+### 개선
+- 반투명 디스플레이(유리, 얼음, 슬라임, 텍스트 배경)도 다시 정지 디스플레이 재사용을 씁니다(26.1 이상). 거리가 정확히 같은 디스플레이는 이제 수집한 순서가 아니라 내용으로 순서를 정하므로, 1.9.2에서 제외하게 만들었던 깜빡임은 다시 생기지 않습니다.
+
 ## 1.9.7
 
 ### Added

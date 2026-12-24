@@ -339,7 +339,8 @@ public final class DisplayMeshCache {
 			return true;
 		}
 
-		if (evictRequested) evictRequested = false;
+		// As in the pool budget, the limit is on meshes that are not being drawn.
+		if (evictRequested && meshes.size() - activeLastFrame.size() >= DroConfig.get().instancing.maxMeshes) evictRequested = false;
 		else {
 			for (DisplayMesh mesh : activeLastFrame) mesh.beginFrame();
 			return false;
