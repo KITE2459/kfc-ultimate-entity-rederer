@@ -142,6 +142,10 @@ public final class DisplayInstanceManager {
 
 	// ------------------------------------------------------------------ frame lifecycle
 
+	//? if >=26.2 && <26.3 {
+	/*private boolean improvedAtBuild;
+	*///?}
+
 	/** Meshes drawn from parked sections last frame: drawn, though not in {@link #drawItems}. */
 	private int parkedMeshes;
 
@@ -152,6 +156,14 @@ public final class DisplayInstanceManager {
 	 */
 	public void beginFrame() {
 		beginFrameCalls++;
+		//? if >=26.2 && <26.3 {
+		/*// The meshes' depth state depends on the option (see DisplayMesh.from).
+		boolean improved = Minecraft.getInstance().options.improvedTransparency().get();
+		if (improved != improvedAtBuild) {
+			improvedAtBuild = improved;
+			cache.requestClear();
+		}
+		*///?}
 		earlyPass = false;
 		earlyDrawn = false;
 
@@ -545,18 +557,12 @@ public final class DisplayInstanceManager {
 		RenderCompat.forgetGlint();
 		//? if >=26.2 {
 		textStage = !Minecraft.getInstance().options.improvedTransparency().get();
-		textsWaiting = false;
 		//?}
 		for (int i = 0; i < drawItemCount; i++) {
 			DrawItem item = drawItems.get(i);
 			if (item.mesh.instanceCount() == 0) continue;
 			RenderCompat.prepareGlint(item.info);
-			boolean sorted = item.sorted;
-			//? if >=26.2 {
-			// Without Improved Transparency these wait for vanilla's text stage instead, see drawTexts.
-			if (textStage && inTextStage(item.info)) sorted = false;
-			//?}
-			if (sorted) {
+			if (item.sorted) {
 				maxIndexCount = Math.max(maxIndexCount, item.mesh.indexCount());
 				sortedDraws.add(item.info, item.mesh, item.pipeline, item.oit);
 				continue;
@@ -573,11 +579,6 @@ public final class DisplayInstanceManager {
 			ready[readyCount++] = item;
 			maxIndexCount = Math.max(maxIndexCount, item.mesh.indexCount());
 		}
-		//? if <26.2 {
-		/*// Glyphs after every background, as vanilla: a faded glyph drawn first would leave a hole in its own.
-		java.util.Arrays.sort(ready, 0, readyCount, java.util.Comparator.comparing(
-				(DrawItem item) -> item.info.isTextLayer() && !item.info.background()));
-		*///?}
 		for (int i = 0; i < readyCount; i++) uploadData.add(ready[i].mesh.instanceBytes());
 		boolean nothing = readyCount == 0 && sortedDraws.isEmpty();
 		//? if >=26.2 {
@@ -667,6 +668,12 @@ public final class DisplayInstanceManager {
 		if (!prepared) prepare();
 		if (!prepared) return;
 		boolean early = earlyPass;
+		// Before 26.2 the depth-tested text is drawn here, between the opaque and the blended instances: vanilla draws
+		// it before the translucent blocks and items. The first of 1.21.9 - 1.21.11's two parts does it.
+		boolean textDue = false;
+		//? if <26.2 {
+		/*textDue = !earlyDrawn && sortedSlice >= 0;
+		*///?}
 		prepared = early;
 		int readyCount = preparedCount;
 		int maxIndexCount = preparedMaxIndexCount;
@@ -699,13 +706,6 @@ public final class DisplayInstanceManager {
 			}
 			RenderLayerInfo info = ready[i].info;
 			if ((early || earlyDrawn) && drawsEarly(info) != early) continue;
-			//? if >=26.2 {
-			if (textStage && inTextStage(info)) {
-				textsWaiting = true;
-				continue;
-			}
-			//?}
-
 			// The sampler is declared by every pipeline, so an untextured layer binds a stand-in.
 			GpuTextureView view = lightmap;
 			GpuSampler sampler = clamp;
@@ -741,6 +741,16 @@ public final class DisplayInstanceManager {
 			int i = DrawOrder.indexOf(drawKeys[d]);
 			DrawItem item = ready[i];
 
+			if (textDue && phaseOf(item.info) != DrawOrder.PHASE_OPAQUE) {
+				textDue = false;
+				RenderCompat.endDraw(pass);
+				drawTranslucent(pass, -1, DisplayInstanceManager::inTextStage);
+				RenderCompat.beginDraw(pass, preparedTransforms, overlay, lightmap, clamp, maxIndexCount);
+				boundPipeline = null;
+				boundView = null;
+				boundSampler = null;
+			}
+
 			if (item.pipeline != boundPipeline) {
 				item.pipeline.bind(pass);
 				boundPipeline = item.pipeline;
@@ -772,29 +782,28 @@ public final class DisplayInstanceManager {
 			//? if >=1.21.6 {
 			pass.popDebugGroup();
 			//?}
+			if (textDue) drawTranslucent(pass, -1, DisplayInstanceManager::inTextStage);
 			return;
 		}
 
 		// The views belong to textures that can be closed; do not hold them between frames.
 		java.util.Arrays.fill(readyViews, 0, readyCount, null);
 		java.util.Arrays.fill(readySamplers, 0, readyCount, null);
-		//? if >=26.2 {
-		if (!textsWaiting) java.util.Arrays.fill(ready, 0, readyCount, null);
-		//?} else {
-		/*java.util.Arrays.fill(ready, 0, readyCount, null);
-		*///?}
+		java.util.Arrays.fill(ready, 0, readyCount, null);
 
 		RenderCompat.endDraw(pass);
 		//? if >=1.21.6 {
 		pass.popDebugGroup();
 		//?}
 
+		if (textDue) drawTranslucent(pass, -1, DisplayInstanceManager::inTextStage);
+
 		//? if <26.1 {
 		/*// Before 26.1 the opaque draw already runs after vanilla's translucent features, or before the translucent
 		// terrain, so the sorted instances follow in the same pass.
 		// ponytail: into the main target even under Fabulous graphics.
 		if (sortedSlice >= 0) {
-			drawTranslucent(pass, -1, info -> true);
+			drawTranslucent(pass, -1, info -> !inTextStage(info));
 			finishSorted();
 		}
 		*///?}
@@ -807,56 +816,19 @@ public final class DisplayInstanceManager {
 	/*private com.mojang.blaze3d.buffers.GpuBufferSlice[] parkedTransforms;
 	*///?}
 
-	private boolean textStage;
-	private boolean textsWaiting;
-
-	private static boolean inTextStage(RenderLayerInfo info) {
-		return info.isTextLayer() && info.depthTest();
-	}
-
 	/**
 	 * The depth-tested text, where vanilla draws it: before every translucent block and item display, whatever
-	 * their distance, and writing depth. So what is behind a text is hidden by it and what is in front blends over.
+	 * their distance. So what is behind a text is hidden by it and what is in front blends over.
 	 */
 	public void drawTexts(RenderPass pass) {
-		if (!textsWaiting) return;
-		textsWaiting = false;
-		long profileStart = DroProfiler.begin();
-		pass.pushDebugGroup(() -> "Display instancing, text");
-		com.mojang.blaze3d.systems.RenderSystem.bindDefaultUniforms(pass);
-		RenderCompat.beginDraw(pass, preparedTransforms, preparedOverlay, preparedLightmap, preparedClamp, preparedMaxIndexCount);
-		// Backgrounds first, as vanilla: a faded glyph drawn before its background would leave a hole in it.
-		for (int phase = 0; phase < 2; phase++) {
-			for (int i = 0; i < preparedCount; i++) {
-				DrawItem item = ready[i];
-				if (!inTextStage(item.info) || item.info.background() != (phase == 0)) continue;
-				if (item.pipeline.isClosed()) {
-					stalePipelines = true;
-					continue;
-				}
-				GpuTextureView view = preparedLightmap;
-				GpuSampler sampler = preparedClamp;
-				if (item.info.hasTexture()) {
-					var texture = item.info.resolveTexture();
-					if (texture == null) continue;
-					try {
-						view = RenderCompat.viewOf(texture);
-						sampler = item.info.samplerFor(texture);
-					} catch (IllegalStateException notInitialised) {
-						continue;
-					}
-				}
-				item.pipeline.bind(pass);
-				RenderCompat.bindTexture(pass, "Sampler0", view, sampler);
-				RenderCompat.drawMesh(pass, preparedSet, i, item.mesh);
-				drawnLastFrame += item.mesh.instanceCount() * item.mesh.members;
-				drawCallsLastFrame++;
-			}
-		}
-		java.util.Arrays.fill(ready, 0, preparedCount, null);
-		RenderCompat.endDraw(pass);
-		pass.popDebugGroup();
-		DroProfiler.end(DroProfiler.Section.GPU_DRAW, profileStart);
+		//? if >=26.3 {
+		if (awaitingSeeThrough) return;
+		//?}
+		if (sortedSlice < 0 || !textStage) return;
+		//? if <26.3 {
+		/*com.mojang.blaze3d.systems.RenderSystem.bindDefaultUniforms(pass);
+		*///?}
+		drawTranslucent(pass, -1, DisplayInstanceManager::inTextStage);
 	}
 
 	/** The parked sections: their records are already on the GPU, only the offset changes per section. */
@@ -888,13 +860,20 @@ public final class DisplayInstanceManager {
 	}
 	//?}
 
+	/** Whether the depth-tested text is drawn apart from the other sorted layers: not under 26.2+ Improved Transparency. */
+	private boolean textStage = true;
+
+	private static boolean inTextStage(RenderLayerInfo info) {
+		return info.isTextLayer() && info.depthTest();
+	}
+
 	//? if >=26.3 {
 	/** The depth-tested instances are down; see-through text waits for its own pass, which comes last. */
 	private boolean awaitingSeeThrough;
 
 	public void drawSorted(RenderPass pass) {
 		if (sortedSlice < 0 || awaitingSeeThrough) return;
-		drawTranslucent(pass, -1, info -> !info.seeThrough());
+		drawTranslucent(pass, -1, info -> !info.seeThrough() && !(textStage && inTextStage(info)));
 		testedDrawn();
 	}
 
@@ -925,9 +904,10 @@ public final class DisplayInstanceManager {
 	// its own, composited afterwards. Order only matters within a target.
 	public void drawSorted() {
 		if (sortedSlice < 0) return;
+		// The depth-tested text is down already: 26.2 at vanilla's text stage (classic), 26.1 with the opaque instances.
 		for (com.mojang.blaze3d.pipeline.RenderTarget target : sortedDraws.targets()) {
 			try (RenderPass pass = RenderCompat.openPass(target)) {
-				drawTranslucent(pass, -1, info -> info.layer().outputTarget().getRenderTarget() == target);
+				drawTranslucent(pass, -1, info -> !(textStage && inTextStage(info)) && info.layer().outputTarget().getRenderTarget() == target);
 			}
 		}
 		finishSorted();

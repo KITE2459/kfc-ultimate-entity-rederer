@@ -96,7 +96,7 @@ final class SortedDraws {
 	}
 
 	/** Squared distances this many float steps apart are one distance: a replayed record rounds differently. */
-	private static final long TIE = 16L << 32;
+	private static final long TIE = 8L << 32;
 
 	/**
 	 * Gives instances at one distance an order that does not depend on when they were collected. Static records
@@ -119,9 +119,9 @@ final class SortedDraws {
 	private boolean after(long a, long b) {
 		int fromA = (int) a & 0x7FFFFFFF;
 		int fromB = (int) b & 0x7FFFFFFF;
-		// See-through text is drawn display by display: displays at one distance (mirror images about the camera)
-		// must not have their backgrounds and glyphs pulled apart.
-		if (infos.get(meshOf[fromA]).seeThrough() && infos.get(meshOf[fromB]).seeThrough()) {
+		// Text is drawn display by display: displays at one distance (mirror images about the camera) must not have
+		// their backgrounds and glyphs pulled apart.
+		if (infos.get(meshOf[fromA]).isTextLayer() && infos.get(meshOf[fromB]).isTextLayer()) {
 			for (int at = 48; at < 60; at += 4) {
 				int by = Float.compare(meshes.get(meshOf[fromA]).staging().getFloat(instanceOf[fromA] * STRIDE + at),
 						meshes.get(meshOf[fromB]).staging().getFloat(instanceOf[fromB] * STRIDE + at));
@@ -174,12 +174,20 @@ final class SortedDraws {
 				meshOf[count] = m;
 				instanceOf[count] = i;
 				// Farthest first; all see-through text after everything that tests depth, as vanilla draws it last.
-				int rank = through ? Integer.MAX_VALUE - distance : ~distance;
+				// Three groups, farthest first in each: depth-tested text (vanilla draws it before the translucent blocks
+				// and items), those, and see-through text, which vanilla draws last.
+				int group = through ? 1 : infos.get(m).isTextLayer() && infos.get(m).depthTest() ? -1 : 0;
+				int far = (Integer.MAX_VALUE - distance) >>> 1;
+				//? if <1.21.5 {
+				/*// 1.21.4 and older draw see-through text before the translucent blocks and items, which then blend over it.
+				if (through) group = -1;
+				else if (group == -1) group = -2;
+				*///?}
 				//? if >=26.1 && <26.3 {
 				/*// 26.1 and 26.2 draw every see-through background before any see-through glyph.
-				if (through) rank = (rank >>> 1) | (infos.get(m).background() ? 0 : 1 << 30);
+				if (through) far = (far >>> 1) | (infos.get(m).background() ? 0 : 1 << 29);
 				*///?}
-				keys[count] = ((long) rank << 32) | over | count;
+				keys[count] = ((long) group << 62) | ((long) far << 32) | over | count;
 				count++;
 			}
 		}
@@ -242,14 +250,15 @@ final class SortedDraws {
 	}
 
 	private boolean plain(int m) {
-		return infos.get(m).background() && infos.get(m).seeThrough();
+		return infos.get(m).background() && infos.get(m).isTextLayer();
 	}
 
 	/** Whether {@code b} can be drawn in one call with {@code a}. */
 	private boolean together(int a, int b) {
 		if (!TextBatches.fits(infos.get(a), meshes.get(a)) || !TextBatches.fits(infos.get(b), meshes.get(b))) return false;
 		if (infos.get(a).seeThrough() != infos.get(b).seeThrough()) return false;
-		// A see-through background samples nothing, so it goes with any page of glyphs.
+		if (infos.get(a).depthTest() != infos.get(b).depthTest()) return false;
+		// A text background samples nothing, so it goes with any page of glyphs.
 		if (plain(a) || plain(b)) return true;
 		return pipelines.get(a) == pipelines.get(b)
 				&& (!infos.get(a).hasTexture() || infos.get(a).textureId().equals(infos.get(b).textureId()));

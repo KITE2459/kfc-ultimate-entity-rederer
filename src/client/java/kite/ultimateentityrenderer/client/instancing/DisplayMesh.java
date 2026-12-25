@@ -151,8 +151,9 @@ public final class DisplayMesh {
 				break;
 			}
 
-			// Half-transparent pixels need vanilla's sorting. Depth-tested text does not: vanilla draws it before the
-			// translucent blocks and items and lets it write depth, so it is not sorted among them.
+			// Half-transparent pixels need vanilla's sorting. So does depth-tested text, in a list of its own (it keeps its
+			// depth write): unsorted, two overlapping panels swapped places whenever one of them was redone and the
+			// other replayed, which blinked.
 			// Before 26.3 a glint is a pass of its own, which only lands where its depth matches.
 			boolean glintPass = info.get().separateGlint();
 			boolean translucent = info.get().blends() && info.get().hasTexture() && !info.get().isTextLayer()
@@ -163,10 +164,7 @@ public final class DisplayMesh {
 					&& !(info.get().scroll() && info.get().emissive())
 					// A scrolling layer samples elsewhere than its captured UVs, so the breeze wind always goes sorted.
 					&& (faded || info.get().scroll() || AnimatedSpriteScan.translucent(info.get(), captured.floatData(index), vertexCount));
-			//? if >=26.2 {
-			// Sorted only under Improved Transparency; otherwise the manager draws it at vanilla's text stage.
-			translucent |= info.get().blends() && info.get().isTextLayer() && info.get().background() && info.get().depthTest();
-			//?}
+			translucent |= info.get().blends() && info.get().isTextLayer() && info.get().depthTest();
 			// See-through text too, where vanilla draws it display by display (background, then glyphs); 1.21.9 to
 			// 1.21.11 draw every background after every glyph, which the unsorted batches already do.
 			//? if <1.21.9 || >=26.1 {
@@ -174,11 +172,11 @@ public final class DisplayMesh {
 			//?}
 			anySorted |= translucent;
 			RenderLayerInfo original = info.get();
-			boolean keepsDepth = false;
-			//? if >=26.2 {
-			// A depth-tested text background keeps vanilla's depth write: it is drawn at vanilla's text stage.
-			keepsDepth = original.isTextLayer() && original.depthTest();
-			//?}
+			boolean keepsDepth = original.isTextLayer() && original.depthTest();
+			//? if >=26.2 && <26.3 {
+			/*// Improved Transparency on 26.2 composites its targets by depth: a layer without it sinks behind text.
+			keepsDepth |= net.minecraft.client.Minecraft.getInstance().options.improvedTransparency().get();
+			*///?}
 			if (translucent && !keepsDepth) {
 				info = Optional.of(original.withoutDepthWrite());
 				if (info.get() != original) {
@@ -423,12 +421,12 @@ public final class DisplayMesh {
 		if (uploaded || closed || !supported) return;
 		uploaded = true;
 
-		float[] anchor = seeThroughAnchor();
+		float[] anchor = textAnchor();
 		for (Layer layer : layers) {
 			// A sorted layer keeps a pool slot of its own: its records go down a different draw.
 			layer.mesh = pool.get(layer.staging, layer.quadCount, layer.info.poolStateKey() * 31 + (layer.sorted ? 1 : 0));
 
-			if (anchor != null && layer.info.seeThrough()) {
+			if (anchor != null && layer.info.isTextLayer()) {
 				layer.mesh.centreX = anchor[0];
 				layer.mesh.centreY = anchor[1];
 				layer.mesh.centreZ = anchor[2];
@@ -440,19 +438,28 @@ public final class DisplayMesh {
 	}
 
 	/**
-	 * The point vanilla measures a see-through text's distance from, the same for its background and glyphs: the
-	 * origin of the text's pixel space, one pixel inside the background quad's top left (a pixel is 0.025).
+	 * The point a text is sorted by, the same for its background and glyphs so that neither is pulled from the other.
+	 * See-through text: where vanilla measures from, the origin of the text's pixel space, one pixel inside the
+	 * background quad's top left (a pixel is 0.025). Depth-tested text: the middle of the background, as vanilla's
+	 * sort of the background quad does.
 	 */
-	private float[] seeThroughAnchor() {
+	private float[] textAnchor() {
 		for (Layer layer : layers) {
-			if (!layer.info.background() || !layer.info.seeThrough()) continue;
+			if (!layer.info.background()) continue;
 			float minX = Float.POSITIVE_INFINITY;
 			float maxY = Float.NEGATIVE_INFINITY;
 			for (int at = 0; at < layer.quadCount * 4 * DisplayVertexFormat.VERTEX_STRIDE; at += DisplayVertexFormat.VERTEX_STRIDE) {
 				minX = Math.min(minX, layer.staging.getFloat(at));
 				maxY = Math.max(maxY, layer.staging.getFloat(at + 4));
 			}
-			return new float[] {minX + 0.025F, maxY - 0.025F, layer.staging.getFloat(8)};
+			if (layer.info.seeThrough()) return new float[] {minX + 0.025F, maxY - 0.025F, layer.staging.getFloat(8)};
+			float x = 0.0F;
+			float y = 0.0F;
+			for (int at = 0; at < layer.quadCount * 4 * DisplayVertexFormat.VERTEX_STRIDE; at += DisplayVertexFormat.VERTEX_STRIDE) {
+				x += layer.staging.getFloat(at);
+				y += layer.staging.getFloat(at + 4);
+			}
+			return new float[] {x / (layer.quadCount * 4), y / (layer.quadCount * 4), layer.staging.getFloat(8)};
 		}
 		return null;
 	}

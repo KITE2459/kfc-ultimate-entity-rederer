@@ -144,6 +144,21 @@ public abstract class TextDisplayInstancingMixin {
 		int backgroundColor = dro$backgroundColor(data, progress);
 		boolean visibleBackground = (backgroundColor >>> 24) != 0;
 
+		//? if >=26.2 {
+		// 26.3 vanilla sorts the background and glyph quads of a text together by distance, so faded glyphs farther from
+		// the camera than the middle of their background are drawn without it. That takes a sort per quad per frame
+		// to reproduce; vanilla draws these itself. 26.2 under Improved Transparency loses the background there too.
+		// A blank panel has no glyphs.
+		boolean vanillaFaded = true;
+		//? if <26.3 {
+		/*vanillaFaded = Minecraft.getInstance().options.improvedTransparency().get();
+		*///?}
+		if (vanillaFaded && glyphAlpha < 255 && visibleBackground && !data.text().getString().isBlank()) {
+			DisplayInstancing.manager().cache().countSkip("text: faded over a background");
+			return;
+		}
+		//?}
+
 		DisplayRenderer.TextDisplayRenderer self = Ducks.cast(this);
 
 		// Keyed on whether a background quad exists at all: vanilla gates it on the whole colour being
