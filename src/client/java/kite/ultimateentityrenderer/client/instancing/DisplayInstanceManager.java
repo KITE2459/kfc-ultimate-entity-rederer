@@ -65,12 +65,10 @@ public final class DisplayInstanceManager {
 	}
 
 	private final SortedDraws sortedDraws = new SortedDraws();
-	//? if >=26.1 {
 	private final TextBatches textBatches = new TextBatches();
 	/** The draw of each batch of this frame's unsorted lone texts, reused across frames. */
 	private final List<DrawItem> batchItems = new ArrayList<>();
 	private int batchCount;
-	//?}
 	/** Index of the sorted records in this frame's upload, or -1 when there is nothing to draw sorted. */
 	private int sortedSlice = -1;
 	//? if <26.2 && >=1.21.6 {
@@ -144,6 +142,9 @@ public final class DisplayInstanceManager {
 
 	// ------------------------------------------------------------------ frame lifecycle
 
+	/** Meshes drawn from parked sections last frame: drawn, though not in {@link #drawItems}. */
+	private int parkedMeshes;
+
 	/**
 	 * Called before the level's entities are submitted. Submission happens ahead of the frame graph,
 	 * so this cannot wait for the render pass: anything earlier than the first submit would do, and
@@ -164,9 +165,10 @@ public final class DisplayInstanceManager {
 		// pooled meshes, and the pool is what owns the GPU buffers.
 		// Only what last frame did not draw counts: a scene showing more distinct meshes than the limit would
 		// otherwise be wiped and captured again every frame.
-		if (meshPool.size() - drawItemCount >= DroConfig.get().instancing.maxMeshes) {
+		if (meshPool.size() - drawItemCount - parkedMeshes >= DroConfig.get().instancing.maxMeshes) {
 			cache.requestClear();
 		}
+		parkedMeshes = 0;
 
 		boolean wiped = cache.beginFrame(active);
 		cache.beginFrameCounters();
@@ -238,30 +240,11 @@ public final class DisplayInstanceManager {
 				cache.countFallback(key);
 				return KNOWN_DECLINED;
 			}
-			if (leftToVanilla(key, mesh)) return KNOWN_DECLINED;
 			emit(mesh, entry, light, overlay, tintArgb, backgroundTint);
 			return KNOWN_INSTANCED;
 		} finally {
 			DroProfiler.end(DroProfiler.Section.SUBMIT, profileStart);
 		}
-	}
-
-	/**
-	 * A see-through text only one display shows is left to vanilla: it would be a draw call of its own, while vanilla
-	 * batches every text into a few.
-	 */
-	private boolean leftToVanilla(DisplayMeshKey key, DisplayMesh mesh) {
-		//? if >=26.1 {
-		// A text only one display shows is batched with the others (TextBatches) unless it is see-through: the order
-		// of those is each display's own, so they are left to vanilla.
-		if (!(key instanceof DisplayMeshKey.TextContent) || mesh.countUse(beginFrameCalls) || mesh.allDepthTested()) return false;
-		// Listed as in use although nothing is drawn, or the cache would evict it and capture it again.
-		if (mesh.markActive()) active.add(mesh);
-		return true;
-		//?} else {
-		/*// Before 26.1 vanilla would draw it ahead of our instances, which then fail the depth test behind it.
-		return false;
-		*///?}
 	}
 
 	public boolean submit(
@@ -304,7 +287,6 @@ public final class DisplayInstanceManager {
 				return false;
 			}
 
-			if (leftToVanilla(key, mesh)) return false;
 			emit(mesh, entry, light, overlay, tintArgb, backgroundTint);
 			return true;
 		} finally {
@@ -345,7 +327,10 @@ public final class DisplayInstanceManager {
 	/** A mesh drawn from a parked section this frame: in use, so neither evicted nor left unticked. */
 	void keep(DisplayMesh mesh) {
 		mesh.markSpritesActive();
-		if (mesh.markActive()) active.add(mesh);
+		if (mesh.markActive()) {
+			active.add(mesh);
+			parkedMeshes += mesh.layerCount();
+		}
 	}
 	//?}
 
@@ -360,7 +345,6 @@ public final class DisplayInstanceManager {
 		float rz = (float) (entry.z - camZ);
 		for (int i = 0; i < entry.count; i++) {
 			int at = i * 4;
-			entry.meshes[i].countUse(beginFrameCalls);
 			emitLayers(entry.meshes[i], null, entry.floats, i * 25, rx, ry, rz,
 					entry.ints[at], entry.ints[at + 1], entry.ints[at + 2], entry.ints[at + 3]);
 		}
@@ -556,10 +540,8 @@ public final class DisplayInstanceManager {
 		int readyCount = 0;
 		int maxIndexCount = 0;
 		uploadData.clear();
-		//? if >=26.1 {
 		textBatches.beginFrame();
 		batchCount = 0;
-		//?}
 		RenderCompat.forgetGlint();
 		for (int i = 0; i < drawItemCount; i++) {
 			DrawItem item = drawItems.get(i);
@@ -570,24 +552,20 @@ public final class DisplayInstanceManager {
 				sortedDraws.add(item.info, item.mesh, item.pipeline, item.oit);
 				continue;
 			}
-			//? if >=26.1 {
-			if (TextBatches.fits(item.info, item.mesh)) {
+			if (item.mesh.instanceCount() == 1 && TextBatches.fits(item.info, item.mesh)) {
 				batch(item);
 				continue;
 			}
-			//?}
 			ready[readyCount++] = item;
 			maxIndexCount = Math.max(maxIndexCount, item.mesh.indexCount());
 			uploadData.add(item.mesh.instanceBytes());
 		}
-		//? if >=26.1 {
 		for (int i = 0; i < batchCount; i++) {
 			DrawItem item = batchItems.get(i);
 			ready[readyCount++] = item;
 			maxIndexCount = Math.max(maxIndexCount, item.mesh.indexCount());
 			uploadData.add(item.mesh.instanceBytes());
 		}
-		//?}
 		boolean nothing = readyCount == 0 && sortedDraws.isEmpty();
 		//? if >=26.2 {
 		for (ParkedDisplays.Bucket bucket : ParkedDisplays.visible()) {
@@ -630,17 +608,15 @@ public final class DisplayInstanceManager {
 		*///?} else if >=1.21.6 {
 		/*if (!sortedDraws.isEmpty()) {
 			sortedSlice = 0;
-			sortedBuffer = RenderCompat.uploadBlocks(sortedDraws.sort());
+			sortedBuffer = RenderCompat.uploadBlocks(sortedDraws.sort(textBatches));
 		}
 		*///?} else {
 		/*if (!sortedDraws.isEmpty()) {
 			sortedSlice = 0;
-			sortedBuffer = sortedDraws.sort();
+			sortedBuffer = sortedDraws.sort(textBatches);
 		}
 		*///?}
-		//? if >=26.1 {
 		textBatches.upload();
-		//?}
 		// One upload for every mesh; each gets a slice of this frame's transient memory.
 		preparedSet = RenderCompat.uploadInstances(uploadData);
 		preparedCount = readyCount;
@@ -655,7 +631,6 @@ public final class DisplayInstanceManager {
 		prepared = true;
 	}
 
-	//? if >=26.1 {
 	/** Appends a lone text to the batch of its pipeline, texture and submit order, opening one when there is none with room. */
 	private void batch(DrawItem item) {
 		for (int i = batchCount - 1; i >= 0; i--) {
@@ -663,7 +638,7 @@ public final class DisplayInstanceManager {
 			if (into.pipeline == item.pipeline && into.mesh.layerOrder == item.mesh.layerOrder
 					&& (!item.info.hasTexture() || into.info.textureId().equals(item.info.textureId()))
 					&& TextBatches.room(into.mesh, item.mesh)) {
-				into.mesh.append(item.mesh);
+				textBatches.append(into.mesh, item.mesh, 0, false);
 				return;
 			}
 		}
@@ -672,9 +647,8 @@ public final class DisplayInstanceManager {
 		into.info = item.info;
 		into.pipeline = item.pipeline;
 		into.mesh = textBatches.open(item.mesh.layerOrder);
-		into.mesh.append(item.mesh);
+		textBatches.append(into.mesh, item.mesh, 0, false);
 	}
-	//?}
 
 	private void drawAllProfiled(RenderPass pass) {
 		if (!prepared) prepare();
@@ -765,11 +739,7 @@ public final class DisplayInstanceManager {
 
 			// Counted in instances, not draw calls: several displays sharing one mesh collapse
 			// into a single instanced draw, so counting calls would always look like a shortfall.
-			//? if >=26.1 {
 			drawnLastFrame += item.mesh.instanceCount() * item.mesh.members;
-			//?} else {
-			/*drawnLastFrame += item.mesh.instanceCount();
-			*///?}
 			drawCallsLastFrame++;
 		}
 
@@ -844,18 +814,36 @@ public final class DisplayInstanceManager {
 	//?}
 
 	//? if >=26.3 {
+	/** The depth-tested instances are down; see-through text waits for its own pass, which comes last. */
+	private boolean awaitingSeeThrough;
+
 	public void drawSorted(RenderPass pass) {
-		if (sortedSlice < 0) return;
-		drawTranslucent(pass, -1, info -> true);
-		finishSorted();
+		if (sortedSlice < 0 || awaitingSeeThrough) return;
+		drawTranslucent(pass, -1, info -> !info.seeThrough());
+		testedDrawn();
 	}
 
 	// One of the three Improved Transparency passes; the records stay for the next one.
 	public void drawOit(int stage, RenderPass pass) {
-		if (sortedSlice < 0) return;
-		drawTranslucent(pass, stage, info -> true);
+		if (sortedSlice < 0 || awaitingSeeThrough) return;
+		drawTranslucent(pass, stage, info -> !info.seeThrough());
 		// The hand's classic translucent pass comes next and must not find the world's records still pending.
-		if (stage == 2) finishSorted();
+		if (stage == 2) testedDrawn();
+	}
+
+	private void testedDrawn() {
+		if (sortedDraws.hasSeeThrough()) awaitingSeeThrough = true;
+		else finishSorted();
+	}
+
+	public boolean hasSeeThrough() {
+		return sortedSlice >= 0 && sortedDraws.hasSeeThrough();
+	}
+
+	public void drawSeeThrough(RenderPass pass) {
+		if (!hasSeeThrough()) return;
+		drawTranslucent(pass, -1, info -> info.seeThrough());
+		finishSorted();
 	}
 	//?} else if >=26.1 {
 	/*// Each layer names the target vanilla draws it into: the main one, or under Improved Transparency one of
@@ -874,6 +862,9 @@ public final class DisplayInstanceManager {
 	private void finishSorted() {
 		drawnLastFrame += sortedDraws.instanceCount();
 		sortedSlice = -1;
+		//? if >=26.3 {
+		awaitingSeeThrough = false;
+		//?}
 		sortedDraws.clear();
 	}
 
@@ -914,9 +905,7 @@ public final class DisplayInstanceManager {
 		*///?}
 		cache.clear();
 		meshPool.clear();
-		//? if >=26.1 {
 		textBatches.close();
-		//?}
 		// A reload can land between collecting a frame and drawing it. What was collected points at the meshes
 		// just closed and at pipelines the reload recompiled, so that frame draws nothing (vanilla draws any
 		// display submitted after this) instead of using deleted GL objects.

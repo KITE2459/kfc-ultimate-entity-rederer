@@ -37,9 +37,7 @@ public final class InstancedMeshPool {
 		mesh.centreX = centre(content, 0);
 		mesh.centreY = centre(content, 4);
 		mesh.centreZ = centre(content, 8);
-		//? if >=26.1 {
 		mesh.vertices = java.nio.ByteBuffer.wrap(content).order(java.nio.ByteOrder.nativeOrder());
-		//?}
 		meshes.put(key, mesh);
 		return mesh;
 	}

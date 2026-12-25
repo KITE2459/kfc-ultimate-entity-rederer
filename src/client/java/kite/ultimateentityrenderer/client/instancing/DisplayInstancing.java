@@ -126,6 +126,14 @@ public final class DisplayInstancing {
 	public static void drawOit(int stage, RenderPass pass) {
 		if (!shaderPackActive && !IrisCompat.isShaderPackInUse()) MANAGER.drawOit(stage, pass);
 	}
+	public static boolean hasSeeThrough() {
+		return !shaderPackActive && !IrisCompat.isShaderPackInUse() && MANAGER.hasSeeThrough();
+	}
+
+	/** Called by {@code PreparedFrameMixin} in vanilla's see-through pass, the last of the world's. */
+	public static void drawSeeThrough(RenderPass pass) {
+		if (hasSeeThrough()) MANAGER.drawSeeThrough(pass);
+	}
 	//?} else if >=26.1 {
 	/*// Called by PreparedFrameMixin (26.1: LevelRendererMixin) once vanilla's translucent features are drawn.
 	public static void drawTranslucent() {

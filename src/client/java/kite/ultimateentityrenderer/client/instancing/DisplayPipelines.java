@@ -135,7 +135,14 @@ public final class DisplayPipelines {
 		try {
 			RenderCompat.PipelineHandle known = handles.get(pipeline);
 			if (known != null) return known;
+			//? if >=26.4 {
+			/*// Vanilla's see-through pass, where these are drawn, has no depth attachment.
+			RenderCompat.PipelineHandle handle = info.seeThrough()
+					? RenderCompat.compile(pipeline, net.minecraft.client.renderer.RenderPassLayouts.COLOR_ONLY.subpass(0))
+					: RenderCompat.compile(pipeline);
+			*///?} else {
 			RenderCompat.PipelineHandle handle = RenderCompat.compile(pipeline);
+			//?}
 			if (handle != null) handles.put(pipeline, handle);
 			return handle;
 		} catch (RuntimeException e) {

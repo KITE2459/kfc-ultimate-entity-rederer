@@ -37,7 +37,7 @@ public final class InstancedMesh {
 	/** How many displays' instances this mesh stands for: 1, or a batch's members. */
 	int members = 1;
 	// A batch: this frame's vertices off-heap, and from 26.2 where they were uploaded.
-	private ByteBuffer batch;
+	ByteBuffer batch;
 	//? if >=26.2 {
 	private GpuBufferSlice slice;
 	//?}
@@ -64,7 +64,7 @@ public final class InstancedMesh {
 		return new InstancedMesh(buffer, quadCount * 6);
 	}
 
-	//? if >=26.1 {
+	//? if >=1.21.6 {
 	/** An empty batch; {@link #append} fills it. */
 	static InstancedMesh batch() {
 		return new InstancedMesh(null, 0);
@@ -75,53 +75,17 @@ public final class InstancedMesh {
 		indexCount = 0;
 		instanceCount = 0;
 		members = 0;
-		// One identity instance: the vertices are already where they belong, with their light and tint.
-		int at = nextInstance();
-		for (int i = 0; i < DisplayVertexFormat.INSTANCE_STRIDE; i += 4) staging.putInt(at + i, 0);
-		for (int i = 0; i < 4; i++) staging.putFloat(at + i * 20, 1.0F);
-		for (int i = 0; i < 3; i++) staging.putFloat(at + 64 + i * 16, 1.0F);
-		// Overlay (0, 0) is the red of a hurt entity; "none" is row 10.
-		staging.putInt(at + 104, net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY);
-		staging.putInt(at + 108, -1);
+		TextBatches.identity(staging, nextInstance());
 	}
 
-	/** Adds {@code member}'s vertices as its only instance would draw them. */
-	void append(InstancedMesh member) {
-		ByteBuffer record = member.staging;
-		ByteBuffer from = member.vertices;
-		int stride = DisplayVertexFormat.VERTEX_STRIDE;
-		int length = from.limit();
-		int at = indexCount / 6 * 4 * stride;
-		batch = TextBatches.grow(batch, at + length);
+	/** Makes room for {@code member}'s vertices; @return where they start. */
+	int reserve(InstancedMesh member) {
+		int at = indexCount / 6 * 4 * DisplayVertexFormat.VERTEX_STRIDE;
+		batch = TextBatches.grow(batch, at + member.vertices.limit());
 		batch.clear();
-
-		float m00 = record.getFloat(0), m01 = record.getFloat(4), m02 = record.getFloat(8);
-		float m10 = record.getFloat(16), m11 = record.getFloat(20), m12 = record.getFloat(24);
-		float m20 = record.getFloat(32), m21 = record.getFloat(36), m22 = record.getFloat(40);
-		float m30 = record.getFloat(48), m31 = record.getFloat(52), m32 = record.getFloat(56);
-		int lightU = record.getShort(100), lightV = record.getShort(102);
-		// Bytes in the order they are read: RGBA.
-		int r = record.get(108) & 255, g = record.get(109) & 255, b = record.get(110) & 255, a = record.get(111) & 255;
-		boolean tinted = (r & g & b & a) != 255;
-		// Everything as captured in one copy, then only what the instance changes.
-		batch.put(at, from, 0, length);
-		for (int v = 0; v < length; v += stride) {
-			float x = from.getFloat(v), y = from.getFloat(v + 4), z = from.getFloat(v + 8);
-			int to = at + v;
-			batch.putFloat(to, m00 * x + m10 * y + m20 * z + m30);
-			batch.putFloat(to + 4, m01 * x + m11 * y + m21 * z + m31);
-			batch.putFloat(to + 8, m02 * x + m12 * y + m22 * z + m32);
-			if (tinted) {
-				batch.put(to + 12, (byte) (((from.get(v + 12) & 255) * r + 127) / 255));
-				batch.put(to + 13, (byte) (((from.get(v + 13) & 255) * g + 127) / 255));
-				batch.put(to + 14, (byte) (((from.get(v + 14) & 255) * b + 127) / 255));
-				batch.put(to + 15, (byte) (((from.get(v + 15) & 255) * a + 127) / 255));
-			}
-			batch.putShort(to + 24, (short) Math.max(lightU, from.getShort(v + 24)));
-			batch.putShort(to + 26, (short) Math.max(lightV, from.getShort(v + 26)));
-		}
-		indexCount += length / stride / 4 * 6;
+		indexCount += member.vertices.limit() / DisplayVertexFormat.VERTEX_STRIDE / 4 * 6;
 		members++;
+		return at;
 	}
 
 	ByteBuffer batchBytes() {
@@ -224,7 +188,13 @@ public final class InstancedMesh {
 	private final int vao;
 	private final int vertexBuffer;
 	private final int instanceBuffer;
-	private final int indexCount;
+	private int indexCount;
+	static final int BATCH_QUADS = 8192;
+	// The uploaded bytes (the pool's key holds them anyway), for TextBatches to move and gather.
+	ByteBuffer vertices;
+	// How many displays' instances this mesh stands for: 1, or a batch's members.
+	int members = 1;
+	ByteBuffer batch;
 
 	private ByteBuffer staging;
 	private int instanceCount;
@@ -265,6 +235,38 @@ public final class InstancedMesh {
 		InstancedMesh mesh = new InstancedMesh(vao, vbo, ibo, quadCount * 6);
 		mesh.uploadedCapacity = 64 * DisplayVertexFormat.INSTANCE_STRIDE;
 		return mesh;
+	}
+
+	// An empty batch; {@link #append} fills it.
+	static InstancedMesh batch() {
+		GlBackend.quadIndexBuffer(BATCH_QUADS * 6);
+		return upload(ByteBuffer.allocateDirect(0), 0);
+	}
+
+	void reset(int order) {
+		layerOrder = order;
+		indexCount = 0;
+		instanceCount = 0;
+		members = 0;
+		TextBatches.identity(staging, nextInstance());
+	}
+
+	// Makes room for {@code member}'s vertices; @return where they start.
+	int reserve(InstancedMesh member) {
+		int at = indexCount / 6 * 4 * DisplayVertexFormat.VERTEX_STRIDE;
+		batch = TextBatches.grow(batch, at + member.vertices.limit());
+		batch.clear();
+		indexCount += member.vertices.limit() / DisplayVertexFormat.VERTEX_STRIDE / 4 * 6;
+		members++;
+		return at;
+	}
+
+	// Re-specifies the vertex buffer with this frame's batch; the vertex array keeps pointing at it.
+	void vertexData() {
+		ByteBuffer bytes = batch.position(0).limit(indexCount / 6 * 4 * DisplayVertexFormat.VERTEX_STRIDE);
+		GlApi._glBindBuffer(GL15.GL_ARRAY_BUFFER, vertexBuffer);
+		GlApi._glBufferData(GL15.GL_ARRAY_BUFFER, bytes, GL15.GL_STREAM_DRAW);
+		GlApi._glBindBuffer(GL15.GL_ARRAY_BUFFER, 0);
 	}
 
 	public boolean markActive() {
@@ -336,6 +338,7 @@ public final class InstancedMesh {
 		GL30.glDeleteVertexArrays(vao);
 		GL15.glDeleteBuffers(vertexBuffer);
 		GL15.glDeleteBuffers(instanceBuffer);
+		if (batch != null) MemoryUtil.memFree(batch);
 		MemoryUtil.memFree(staging);
 	}
 }

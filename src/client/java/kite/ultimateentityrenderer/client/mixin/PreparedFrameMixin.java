@@ -38,6 +38,17 @@ public abstract class PreparedFrameMixin {
 	private void dro$drawOitInstances(net.minecraft.client.renderer.oit.OitStage stage, RenderPass renderPass, CallbackInfo ci) {
 		DisplayInstancing.drawOit(stage.ordinal(), renderPass);
 	}
+
+	// Vanilla opens its see-through pass only when something asked for one.
+	@Inject(method = "hasAnySeeThrough()Z", at = @At("RETURN"), cancellable = true)
+	private void dro$needSeeThroughPass(org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Boolean> cir) {
+		if (DisplayInstancing.hasSeeThrough()) cir.setReturnValue(true);
+	}
+
+	@Inject(method = "executeSeeThrough(Lcom/mojang/renderpearl/api/commands/RenderPass;)V", at = @At("RETURN"))
+	private void dro$drawSeeThroughInstances(RenderPass renderPass, CallbackInfo ci) {
+		DisplayInstancing.drawSeeThrough(renderPass);
+	}
 	//?} else {
 	/*// Before 26.3 the solid phase is handed no pass: each feature opens its own on the world's targets.
 	// So this opens one the same way, with the default uniforms bound, once the solid features are down.

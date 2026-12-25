@@ -166,6 +166,11 @@ public final class DisplayMesh {
 					// A scrolling layer samples elsewhere than its captured UVs, so the breeze wind always goes sorted.
 					&& (faded || info.get().scroll() || AnimatedSpriteScan.translucent(info.get(), captured.floatData(index), vertexCount));
 			translucent |= info.get().blends() && info.get().isTextLayer() && info.get().background() && info.get().depthTest();
+			// See-through text too, where vanilla draws it display by display (background, then glyphs); 1.21.9 to
+			// 1.21.11 draw every background after every glyph, which the unsorted batches already do.
+			//? if <1.21.9 || >=26.1 {
+			translucent |= info.get().seeThrough();
+			//?}
 			anySorted |= translucent;
 			RenderLayerInfo original = info.get();
 			if (translucent) {
@@ -202,7 +207,8 @@ public final class DisplayMesh {
 
 			RenderCompat.PipelineHandle[] oit = null;
 			//? if >=26.3 {
-			if (translucent) {
+			// See-through text has a pass of its own after the Improved Transparency ones.
+			if (translucent && !original.seeThrough()) {
 				oit = DisplayPipelines.INSTANCE.oit(original);
 				if (oit == null) {
 					failure = "pipeline did not compile: " + captured.layer(index);
@@ -411,13 +417,38 @@ public final class DisplayMesh {
 		if (uploaded || closed || !supported) return;
 		uploaded = true;
 
+		float[] anchor = seeThroughAnchor();
 		for (Layer layer : layers) {
 			// A sorted layer keeps a pool slot of its own: its records go down a different draw.
 			layer.mesh = pool.get(layer.staging, layer.quadCount, layer.info.poolStateKey() * 31 + (layer.sorted ? 1 : 0));
 
+			if (anchor != null && layer.info.seeThrough()) {
+				layer.mesh.centreX = anchor[0];
+				layer.mesh.centreY = anchor[1];
+				layer.mesh.centreZ = anchor[2];
+			}
+
 			MemoryUtil.memFree(layer.staging);
 			layer.staging = null;
 		}
+	}
+
+	/**
+	 * The point vanilla measures a see-through text's distance from, the same for its background and glyphs: the
+	 * origin of the text's pixel space, one pixel inside the background quad's top left (a pixel is 0.025).
+	 */
+	private float[] seeThroughAnchor() {
+		for (Layer layer : layers) {
+			if (!layer.info.background() || !layer.info.seeThrough()) continue;
+			float minX = Float.POSITIVE_INFINITY;
+			float maxY = Float.NEGATIVE_INFINITY;
+			for (int at = 0; at < layer.quadCount * 4 * DisplayVertexFormat.VERTEX_STRIDE; at += DisplayVertexFormat.VERTEX_STRIDE) {
+				minX = Math.min(minX, layer.staging.getFloat(at));
+				maxY = Math.max(maxY, layer.staging.getFloat(at + 4));
+			}
+			return new float[] {minX + 0.025F, maxY - 0.025F, layer.staging.getFloat(8)};
+		}
+		return null;
 	}
 
 	/**
@@ -427,19 +458,6 @@ public final class DisplayMesh {
 	 * draw list - resetting them from here would zero a shared mesh partway through a frame, after
 	 * some displays had already written into it.
 	 */
-	private long useFrame;
-	private int uses, lastUses;
-
-	/** Counts one display showing this mesh in frame {@code frame}; true when more than one did last frame. */
-	boolean countUse(long frame) {
-		if (useFrame != frame) {
-			lastUses = useFrame == frame - 1 ? uses : 0;
-			useFrame = frame;
-			uses = 0;
-		}
-		uses++;
-		return lastUses > 1;
-	}
 
 	public void beginFrame() {
 		active = false;

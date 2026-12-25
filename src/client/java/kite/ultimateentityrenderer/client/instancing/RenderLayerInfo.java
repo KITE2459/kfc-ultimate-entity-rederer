@@ -100,7 +100,9 @@ public record RenderLayerInfo(
 		// Enchant glint drawn by the layer's own shader (26.3); null for every other layer.
 		Glint glint,
 		// The texture scrolls (energy swirl, breeze wind): each instance carries the offset where its overlay would go.
-		boolean scroll) {
+		boolean scroll,
+		// Glyph and see-through text layers; kept because every sorted instance asks, every frame.
+		boolean isTextLayer) {
 
 	/** What a glint layer adds: its scrolling texture matrix, rebuilt every frame, and the glint texture. */
 	public record Glint(
@@ -210,7 +212,8 @@ public record RenderLayerInfo(
 				hasFlag(pipeline, "PER_FACE_LIGHTING"),
 				samplerOverrideOf(layer),
 				glint,
-				scroll);
+				scroll,
+				isTextShader(shaderPath(pipeline, false)));
 
 		logOnce(info, pipeline);
 		return Optional.of(info);
@@ -471,14 +474,17 @@ public record RenderLayerInfo(
 		return hasFlag(pipelineOf(layer), "NO_OVERLAY");
 	}
 
-	/** Glyph and see-through text layers. */
-	public boolean isTextLayer() {
-		String path = shaderPath(pipelineOf(layer), false);
+	private static boolean isTextShader(String path) {
 		return path.startsWith("core/rendertype_text") || path.startsWith("core/text");
 	}
 
 	public boolean depthTest() {
 		return depth != null && depth.depthTest() != CompareOp.ALWAYS_PASS;
+	}
+
+	/** Text drawn through walls. It writes no depth, so the order it is drawn in is the picture. */
+	public boolean seeThrough() {
+		return isTextLayer() && !depthTest();
 	}
 
 	public boolean writeDepth() {
@@ -509,7 +515,7 @@ public record RenderLayerInfo(
 		if (depth == null || !depth.writeDepth()) return this;
 		return new RenderLayerInfo(layer, textureId, alphaCutout, alphaCutoutAfterTint, intensityTexture, cull, cardinalLighting,
 				colorTarget, RenderCompat.noDepthWrite(depth), background, emissive, noOverlay, perFaceLighting, samplerOverride,
-				glint, scroll);
+				glint, scroll, isTextLayer);
 	}
 
 	/** The part of this layer that lives in a pipeline rather than in a binding. */

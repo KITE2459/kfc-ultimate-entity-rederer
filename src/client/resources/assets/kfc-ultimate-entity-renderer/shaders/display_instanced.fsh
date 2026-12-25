@@ -47,6 +47,11 @@ void main() {
 #else
     vec4 color = texture(Sampler0, texCoord0);
 #endif
+#ifdef ALPHA_CUTOUT_AFTER_TINT
+    // A see-through text's background, batched with the glyphs: untextured and never cut out.
+    bool plain = texCoord0.x < -4.0;
+    if (plain) color = vec4(1.0);
+#endif
 
 #if defined(ALPHA_CUTOUT) && !defined(ALPHA_CUTOUT_AFTER_TINT)
     if (color.a < ALPHA_CUTOUT) {
@@ -61,7 +66,7 @@ void main() {
 #endif
 
 #if defined(ALPHA_CUTOUT) && defined(ALPHA_CUTOUT_AFTER_TINT)
-    if (color.a < ALPHA_CUTOUT) {
+    if (!plain && color.a < ALPHA_CUTOUT) {
         discard;
     }
 #endif

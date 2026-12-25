@@ -65,6 +65,7 @@ final class SortedDraws {
 	private int[] meshOf = new int[256];
 	private int[] instanceOf = new int[256];
 	private int count;
+	private boolean seeThrough;
 	private ByteBuffer records;
 
 	// The runs of the sorted order: which mesh, where its records start in the buffer, how many.
@@ -80,6 +81,7 @@ final class SortedDraws {
 		oitPipelines.clear();
 		count = 0;
 		runs = 0;
+		seeThrough = false;
 	}
 
 	boolean isEmpty() {
@@ -105,7 +107,7 @@ final class SortedDraws {
 		for (int i = 1; i < count; i++) {
 			long key = keys[i];
 			int j = i;
-			while (j > 0 && (key >>> 32) - (keys[j - 1] >>> 32) <= (TIE >>> 32) && after(keys[j - 1], key)) {
+			while (j > 0 && (key >> 32) - (keys[j - 1] >> 32) <= (TIE >> 32) && after(keys[j - 1], key)) {
 				keys[j] = keys[j - 1];
 				j--;
 			}
@@ -115,10 +117,19 @@ final class SortedDraws {
 
 	/** Whether {@code a} belongs after {@code b} at the same distance: glyphs last, then by mesh and record. */
 	private boolean after(long a, long b) {
-		long over = (a & 0x80000000L) - (b & 0x80000000L);
-		if (over != 0L) return over > 0L;
 		int fromA = (int) a & 0x7FFFFFFF;
 		int fromB = (int) b & 0x7FFFFFFF;
+		// See-through text is drawn display by display: displays at one distance (mirror images about the camera)
+		// must not have their backgrounds and glyphs pulled apart.
+		if (infos.get(meshOf[fromA]).seeThrough() && infos.get(meshOf[fromB]).seeThrough()) {
+			for (int at = 48; at < 60; at += 4) {
+				int by = Float.compare(meshes.get(meshOf[fromA]).staging().getFloat(instanceOf[fromA] * STRIDE + at),
+						meshes.get(meshOf[fromB]).staging().getFloat(instanceOf[fromB] * STRIDE + at));
+				if (by != 0) return by > 0;
+			}
+		}
+		long over = (a & 0x80000000L) - (b & 0x80000000L);
+		if (over != 0L) return over > 0L;
 		InstancedMesh meshA = meshes.get(meshOf[fromA]);
 		InstancedMesh meshB = meshes.get(meshOf[fromB]);
 		int by = Integer.compare(System.identityHashCode(meshA), System.identityHashCode(meshB));
@@ -131,16 +142,15 @@ final class SortedDraws {
 	}
 
 	/** @return this frame's instance records in draw order, to be uploaded as one buffer */
-	//? if >=26.1 {
 	ByteBuffer sort(TextBatches batches) {
-	//?} else {
-	/*ByteBuffer sort() {
-	*///?}
 		count = 0;
+		seeThrough = false;
 		for (int m = 0; m < meshes.size(); m++) {
 			ByteBuffer source = meshes.get(m).staging();
 			// At one distance (one text display) the glyphs go after their background.
 			long over = infos.get(m).isTextLayer() && !infos.get(m).background() ? 0x80000000L : 0L;
+			boolean through = infos.get(m).seeThrough();
+			seeThrough |= through;
 			float cx = meshes.get(m).centreX;
 			float cy = meshes.get(m).centreY;
 			float cz = meshes.get(m).centreZ;
@@ -163,7 +173,13 @@ final class SortedDraws {
 				int distance = Float.floatToIntBits(x * x + y * y + z * z);
 				meshOf[count] = m;
 				instanceOf[count] = i;
-				keys[count] = ((long) (Integer.MAX_VALUE - distance) << 32) | over | count;
+				// Farthest first; all see-through text after everything that tests depth, as vanilla draws it last.
+				int rank = through ? Integer.MAX_VALUE - distance : ~distance;
+				//? if >=26.1 && <26.3 {
+				/*// 26.1 and 26.2 draw every see-through background before any see-through glyph.
+				if (through) rank = (rank >>> 1) | (infos.get(m).background() ? 0 : 1 << 30);
+				*///?}
+				keys[count] = ((long) rank << 32) | over | count;
 				count++;
 			}
 		}
@@ -192,22 +208,25 @@ final class SortedDraws {
 			int from = (int) keys[d] & 0x7FFFFFFF;
 			int m = meshOf[from];
 			int instance = instanceOf[from];
-			//? if >=26.1 {
-			// Lone texts next to each other in the order become one draw.
+			// Texts next to each other in the order become one draw: their glyphs are each their own mesh, and
+			// backgrounds of one width share a mesh but are interleaved with the other widths by distance.
 			if (d + 1 < count && together(m, meshOf[(int) keys[d + 1] & 0x7FFFFFFF])) {
+				// The mesh whose pipeline and texture the run is drawn with: a glyph layer, if it has one.
+				int owner = m;
 				InstancedMesh batch = batches.open(0);
-				batch.append(meshes.get(m));
+				batches.append(batch, meshes.get(m), instance, plain(m));
 				while (d + 1 < count) {
-					int next = meshOf[(int) keys[d + 1] & 0x7FFFFFFF];
-					if (!together(m, next) || !TextBatches.room(batch, meshes.get(next))) break;
-					batch.append(meshes.get(next));
+					int following = (int) keys[d + 1] & 0x7FFFFFFF;
+					int next = meshOf[following];
+					if (!together(owner, next) || !TextBatches.room(batch, meshes.get(next))) break;
+					batches.append(batch, meshes.get(next), instanceOf[following], plain(next));
+					if (plain(owner)) owner = next;
 					d++;
 				}
-				add(infos.get(m), batch, pipelines.get(m), oitPipelines.get(m));
+				add(infos.get(owner), batch, pipelines.get(owner), oitPipelines.get(owner));
 				m = meshes.size() - 1;
 				instance = 0;
 			}
-			//?}
 			if (runs == 0 || runMesh[runs - 1] != m || runLength[runs - 1] == longest) {
 				at = (at + align - 1) / align * align;
 				runMesh[runs] = m;
@@ -222,13 +241,23 @@ final class SortedDraws {
 		return records.limit(at);
 	}
 
-	//? if >=26.1 {
+	private boolean plain(int m) {
+		return infos.get(m).background() && infos.get(m).seeThrough();
+	}
+
+	/** Whether {@code b} can be drawn in one call with {@code a}. */
 	private boolean together(int a, int b) {
-		return TextBatches.fits(infos.get(a), meshes.get(a)) && TextBatches.fits(infos.get(b), meshes.get(b))
-				&& pipelines.get(a) == pipelines.get(b)
+		if (!TextBatches.fits(infos.get(a), meshes.get(a)) || !TextBatches.fits(infos.get(b), meshes.get(b))) return false;
+		if (infos.get(a).seeThrough() != infos.get(b).seeThrough()) return false;
+		// A see-through background samples nothing, so it goes with any page of glyphs.
+		if (plain(a) || plain(b)) return true;
+		return pipelines.get(a) == pipelines.get(b)
 				&& (!infos.get(a).hasTexture() || infos.get(a).textureId().equals(infos.get(b).textureId()));
 	}
-	//?}
+
+	boolean hasSeeThrough() {
+		return seeThrough;
+	}
 
 	/**
 	 * @param uploaded the buffer {@link #sort()} returned, on the GPU

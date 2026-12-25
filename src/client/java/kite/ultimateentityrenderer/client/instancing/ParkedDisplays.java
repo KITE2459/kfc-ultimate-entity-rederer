@@ -106,6 +106,7 @@ public final class ParkedDisplays {
 	private static long generation;
 	private static int lightCursor;
 	private static long lastCheck;
+	private static long meshStamp;
 
 	public static int count() {
 		return PARKED.size();
@@ -325,6 +326,13 @@ public final class ParkedDisplays {
 	static int collect(DisplayInstanceManager manager, double camX, double camY, double camZ, Frustum frustum,
 			StaticDisplays.Sections sections) {
 		visible.clear();
+		// The mesh cache was wiped or evicted some (a parked mesh that is out of sight counts as unused): the
+		// records pointing at them go back to the loop, which redoes them. Both counters only grow.
+		long stamp = manager.cache().generation() + manager.cache().evictions();
+		if (stamp != meshStamp) {
+			meshStamp = stamp;
+			unparkClosed();
+		}
 		if (PARKED.isEmpty()) return 0;
 		checkSome();
 		int shown = 0;
@@ -348,6 +356,19 @@ public final class ParkedDisplays {
 			shown += bucket.members.size();
 		}
 		return shown;
+	}
+
+	private static void unparkClosed() {
+		// Backwards: unpark fills the hole with the last entry, which has been looked at already.
+		for (int i = PARKED.size() - 1; i >= 0; i--) {
+			StaticDisplays.Entry entry = PARKED.get(i);
+			for (int m = 0; m < entry.count; m++) {
+				if (!entry.meshes[m].isSupported()) {
+					unpark(entry);
+					break;
+				}
+			}
+		}
 	}
 
 	private static void rebuild(Bucket bucket) {

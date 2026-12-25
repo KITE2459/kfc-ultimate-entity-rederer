@@ -14,4 +14,15 @@ public abstract class CollectorBase {
 			net.minecraft.client.renderer.entity.state.HitboxesRenderState hitboxes) {
 	}
 	*///?}
+
+	//? if >=26.1 {
+	//?} else if >=1.21.11 {
+	/*static net.minecraft.client.renderer.SpecialBlockModelRenderer specialBlocks() {
+		return net.minecraft.client.Minecraft.getInstance().getModelManager().specialBlockModelRenderer();
+	}
+	*///?} else if >=1.21.9 {
+	/*static net.minecraft.client.renderer.SpecialBlockModelRenderer specialBlocks() {
+		return net.minecraft.client.Minecraft.getInstance().getModelManager().specialBlockModelRenderer().get();
+	}
+	*///?}
 }

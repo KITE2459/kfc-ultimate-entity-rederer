@@ -651,6 +651,9 @@ public final class CapturingSubmitNodeCollector extends CollectorBase implements
 		tracedParts++;
 		Minecraft.getInstance().getBlockRenderer().renderSingleBlock(
 				state, poseStack, renderType -> buffers.getBuffer(renderType), lightCoords, overlayCoords);
+		// Vanilla's collector also submits the block's special model (chests, heads, banners) from here.
+		CollectorBase.specialBlocks().renderByBlock(
+				state.getBlock(), ItemDisplayContext.NONE, poseStack, this, lightCoords, overlayCoords, outlineColor);
 	}
 
 	@Override
