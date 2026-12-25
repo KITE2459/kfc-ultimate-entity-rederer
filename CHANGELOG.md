@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.9.11
+
+### Fixed
+- 26.2: the game crashed ("Depth texture: size does not match expected attachment size") as soon as an item icon had to be drawn in the interface, for example an item on the hotbar or an advancement toast. The displays are now drawn only into the world.
+
+## 1.9.11 (한국어)
+
+### 수정
+- 26.2: 핫바의 아이템이나 발전 과제 알림처럼 화면 UI에 아이템 아이콘을 그려야 할 때 게임이 튕기던 문제("Depth texture: size does not match expected attachment size")를 고쳤습니다. 이제 디스플레이는 월드에만 그립니다.
+
 ## 1.9.10
 
 ### Improved

@@ -41,14 +41,14 @@ public abstract class PreparedFrameMixin {
 	//?} else {
 	/*// Before 26.3 the solid phase is handed no pass: each feature opens its own on the world's targets.
 	// So this opens one the same way, with the default uniforms bound, once the solid features are down.
-	// ponytail: targets the main render target (or the colour override when one is set); entities drawn
+	// ponytail: targets the main render target; entities drawn
 	// into another target (item entity target under Fabulous graphics) are not handled - verify in-game.
 	@Inject(method = "executeSolid()V", at = @At("RETURN"))
 	private void dro$drawInstances(CallbackInfo ci) {
+		// The GUI draws its item icons through here too, into a texture of its own size: that is not the world.
+		if (com.mojang.blaze3d.systems.RenderSystem.outputColorTextureOverride != null) return;
 		com.mojang.blaze3d.pipeline.RenderTarget target = net.minecraft.client.Minecraft.getInstance().gameRenderer.mainRenderTarget();
-		com.mojang.blaze3d.textures.GpuTextureView color = com.mojang.blaze3d.systems.RenderSystem.outputColorTextureOverride != null
-				? com.mojang.blaze3d.systems.RenderSystem.outputColorTextureOverride
-				: target.getColorTextureView();
+		com.mojang.blaze3d.textures.GpuTextureView color = target.getColorTextureView();
 		try (RenderPass pass = com.mojang.blaze3d.systems.RenderSystem.getDevice().createCommandEncoder().createRenderPass(
 				() -> "Display instancing", color, java.util.Optional.empty(), target.getDepthTextureView(), java.util.OptionalDouble.empty())) {
 			com.mojang.blaze3d.systems.RenderSystem.bindDefaultUniforms(pass);

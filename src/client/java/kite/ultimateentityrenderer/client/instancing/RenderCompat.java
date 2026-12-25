@@ -716,14 +716,16 @@ public final class RenderCompat {
 	 * into it. For the versions that do not draw from inside a pass of the game's own (1.21.6 to 1.21.11).
 	 */
 	public static void drawOnMainTarget() {
+		//? if <26.1 && >=1.21.6 {
+		/*// The GUI renders its item icons through the same feature dispatcher, into a texture of its own.
+		if (RenderSystem.outputColorTextureOverride != null) return;
+		*///?}
 		DisplayInstancing.prepare();
 		//? if >=26.1 {
 		throw new UnsupportedOperationException("these versions draw from inside the world pass");
 		//?} else if >=1.21.6 {
 		/*com.mojang.blaze3d.pipeline.RenderTarget target = net.minecraft.client.Minecraft.getInstance().getMainRenderTarget();
-		GpuTextureView color = RenderSystem.outputColorTextureOverride != null
-				? RenderSystem.outputColorTextureOverride
-				: target.getColorTextureView();
+		GpuTextureView color = target.getColorTextureView();
 		try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
 				() -> "Display instancing", color, java.util.OptionalInt.empty(), target.getDepthTextureView(), java.util.OptionalDouble.empty())) {
 			RenderSystem.bindDefaultUniforms(pass);
