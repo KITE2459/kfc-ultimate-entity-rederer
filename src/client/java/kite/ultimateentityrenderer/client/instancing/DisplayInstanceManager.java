@@ -493,11 +493,11 @@ public final class DisplayInstanceManager {
 	private boolean earlyDrawn;
 
 	/**
-	 * What can go before vanilla's translucent geometry, which then blends over it: depth writers but for text,
-	 * and but for armour and eyes, which vanilla submits in a later order than bodies, after the name tags.
+	 * What can go before vanilla's translucent geometry, which then blends over it: depth writers (text too, which
+	 * vanilla draws before its translucent items) but for armour and eyes, which vanilla submits in a later order than bodies, after the name tags.
 	 */
 	private static boolean drawsEarly(RenderLayerInfo info) {
-		return info.depthTest() && info.writeDepth() && !info.isTextLayer() && !info.liesOverBody();
+		return info.depthTest() && info.writeDepth() && !info.liesOverBody();
 	}
 
 	// What prepare() worked out, used by the draw that follows it in the same frame.
@@ -543,11 +543,20 @@ public final class DisplayInstanceManager {
 		textBatches.beginFrame();
 		batchCount = 0;
 		RenderCompat.forgetGlint();
+		//? if >=26.2 {
+		textStage = !Minecraft.getInstance().options.improvedTransparency().get();
+		textsWaiting = false;
+		//?}
 		for (int i = 0; i < drawItemCount; i++) {
 			DrawItem item = drawItems.get(i);
 			if (item.mesh.instanceCount() == 0) continue;
 			RenderCompat.prepareGlint(item.info);
-			if (item.sorted) {
+			boolean sorted = item.sorted;
+			//? if >=26.2 {
+			// Without Improved Transparency these wait for vanilla's text stage instead, see drawTexts.
+			if (textStage && inTextStage(item.info)) sorted = false;
+			//?}
+			if (sorted) {
 				maxIndexCount = Math.max(maxIndexCount, item.mesh.indexCount());
 				sortedDraws.add(item.info, item.mesh, item.pipeline, item.oit);
 				continue;
@@ -558,14 +567,18 @@ public final class DisplayInstanceManager {
 			}
 			ready[readyCount++] = item;
 			maxIndexCount = Math.max(maxIndexCount, item.mesh.indexCount());
-			uploadData.add(item.mesh.instanceBytes());
 		}
 		for (int i = 0; i < batchCount; i++) {
 			DrawItem item = batchItems.get(i);
 			ready[readyCount++] = item;
 			maxIndexCount = Math.max(maxIndexCount, item.mesh.indexCount());
-			uploadData.add(item.mesh.instanceBytes());
 		}
+		//? if <26.2 {
+		/*// Glyphs after every background, as vanilla: a faded glyph drawn first would leave a hole in its own.
+		java.util.Arrays.sort(ready, 0, readyCount, java.util.Comparator.comparing(
+				(DrawItem item) -> item.info.isTextLayer() && !item.info.background()));
+		*///?}
+		for (int i = 0; i < readyCount; i++) uploadData.add(ready[i].mesh.instanceBytes());
 		boolean nothing = readyCount == 0 && sortedDraws.isEmpty();
 		//? if >=26.2 {
 		for (ParkedDisplays.Bucket bucket : ParkedDisplays.visible()) {
@@ -686,6 +699,12 @@ public final class DisplayInstanceManager {
 			}
 			RenderLayerInfo info = ready[i].info;
 			if ((early || earlyDrawn) && drawsEarly(info) != early) continue;
+			//? if >=26.2 {
+			if (textStage && inTextStage(info)) {
+				textsWaiting = true;
+				continue;
+			}
+			//?}
 
 			// The sampler is declared by every pipeline, so an untextured layer binds a stand-in.
 			GpuTextureView view = lightmap;
@@ -759,7 +778,11 @@ public final class DisplayInstanceManager {
 		// The views belong to textures that can be closed; do not hold them between frames.
 		java.util.Arrays.fill(readyViews, 0, readyCount, null);
 		java.util.Arrays.fill(readySamplers, 0, readyCount, null);
-		java.util.Arrays.fill(ready, 0, readyCount, null);
+		//? if >=26.2 {
+		if (!textsWaiting) java.util.Arrays.fill(ready, 0, readyCount, null);
+		//?} else {
+		/*java.util.Arrays.fill(ready, 0, readyCount, null);
+		*///?}
 
 		RenderCompat.endDraw(pass);
 		//? if >=1.21.6 {
@@ -783,6 +806,58 @@ public final class DisplayInstanceManager {
 	//?} else {
 	/*private com.mojang.blaze3d.buffers.GpuBufferSlice[] parkedTransforms;
 	*///?}
+
+	private boolean textStage;
+	private boolean textsWaiting;
+
+	private static boolean inTextStage(RenderLayerInfo info) {
+		return info.isTextLayer() && info.depthTest();
+	}
+
+	/**
+	 * The depth-tested text, where vanilla draws it: before every translucent block and item display, whatever
+	 * their distance, and writing depth. So what is behind a text is hidden by it and what is in front blends over.
+	 */
+	public void drawTexts(RenderPass pass) {
+		if (!textsWaiting) return;
+		textsWaiting = false;
+		long profileStart = DroProfiler.begin();
+		pass.pushDebugGroup(() -> "Display instancing, text");
+		com.mojang.blaze3d.systems.RenderSystem.bindDefaultUniforms(pass);
+		RenderCompat.beginDraw(pass, preparedTransforms, preparedOverlay, preparedLightmap, preparedClamp, preparedMaxIndexCount);
+		// Backgrounds first, as vanilla: a faded glyph drawn before its background would leave a hole in it.
+		for (int phase = 0; phase < 2; phase++) {
+			for (int i = 0; i < preparedCount; i++) {
+				DrawItem item = ready[i];
+				if (!inTextStage(item.info) || item.info.background() != (phase == 0)) continue;
+				if (item.pipeline.isClosed()) {
+					stalePipelines = true;
+					continue;
+				}
+				GpuTextureView view = preparedLightmap;
+				GpuSampler sampler = preparedClamp;
+				if (item.info.hasTexture()) {
+					var texture = item.info.resolveTexture();
+					if (texture == null) continue;
+					try {
+						view = RenderCompat.viewOf(texture);
+						sampler = item.info.samplerFor(texture);
+					} catch (IllegalStateException notInitialised) {
+						continue;
+					}
+				}
+				item.pipeline.bind(pass);
+				RenderCompat.bindTexture(pass, "Sampler0", view, sampler);
+				RenderCompat.drawMesh(pass, preparedSet, i, item.mesh);
+				drawnLastFrame += item.mesh.instanceCount() * item.mesh.members;
+				drawCallsLastFrame++;
+			}
+		}
+		java.util.Arrays.fill(ready, 0, preparedCount, null);
+		RenderCompat.endDraw(pass);
+		pass.popDebugGroup();
+		DroProfiler.end(DroProfiler.Section.GPU_DRAW, profileStart);
+	}
 
 	/** The parked sections: their records are already on the GPU, only the offset changes per section. */
 	private void drawParked(RenderPass pass) {

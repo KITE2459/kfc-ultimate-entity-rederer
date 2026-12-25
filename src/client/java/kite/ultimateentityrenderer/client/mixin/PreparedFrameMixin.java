@@ -27,6 +27,14 @@ public abstract class PreparedFrameMixin {
 		DisplayInstancing.draw(renderPass);
 	}
 
+	// Between the loop over each order's texts and the one over translucent blocks and items.
+	@Inject(method = "executeTranslucent(Lcom/mojang/renderpearl/api/commands/RenderPass;)V", at = @At(value = "INVOKE",
+			target = "Lnet/minecraft/client/renderer/SubmitNodeStorage;getSubmitsPerOrder()Lit/unimi/dsi/fastutil/ints/Int2ObjectAVLTreeMap;",
+			ordinal = 1))
+	private void dro$drawTexts(RenderPass renderPass, CallbackInfo ci) {
+		DisplayInstancing.drawTexts(renderPass);
+	}
+
 	// Only the classic transparency path calls this for the world; the hand and GUI call it too, with nothing pending.
 	@Inject(method = "executeTranslucent(Lcom/mojang/renderpearl/api/commands/RenderPass;)V", at = @At("RETURN"))
 	private void dro$drawSortedInstances(RenderPass renderPass, CallbackInfo ci) {
@@ -64,6 +72,19 @@ public abstract class PreparedFrameMixin {
 				() -> "Display instancing", color, java.util.Optional.empty(), target.getDepthTextureView(), java.util.OptionalDouble.empty())) {
 			com.mojang.blaze3d.systems.RenderSystem.bindDefaultUniforms(pass);
 			DisplayInstancing.draw(pass);
+		}
+	}
+
+	@Inject(method = "executeTranslucent()V", at = @At(value = "INVOKE",
+			target = "Lnet/minecraft/client/renderer/SubmitNodeStorage;getSubmitsPerOrder()Lit/unimi/dsi/fastutil/ints/Int2ObjectAVLTreeMap;",
+			ordinal = 1))
+	private void dro$drawTexts(CallbackInfo ci) {
+		if (com.mojang.blaze3d.systems.RenderSystem.outputColorTextureOverride != null) return;
+		com.mojang.blaze3d.pipeline.RenderTarget target = net.minecraft.client.Minecraft.getInstance().gameRenderer.mainRenderTarget();
+		com.mojang.blaze3d.textures.GpuTextureView color = target.getColorTextureView();
+		try (RenderPass pass = com.mojang.blaze3d.systems.RenderSystem.getDevice().createCommandEncoder().createRenderPass(
+				() -> "Display instancing, text", color, java.util.Optional.empty(), target.getDepthTextureView(), java.util.OptionalDouble.empty())) {
+			DisplayInstancing.drawTexts(pass);
 		}
 	}
 

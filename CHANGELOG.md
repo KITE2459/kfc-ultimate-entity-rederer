@@ -11,6 +11,7 @@
 ### Fixed
 - 1.21.9 - 1.21.11: block displays of blocks with a special model (chests and the like) were not drawn correctly with instancing on.
 - 26.1 and newer: see-through texts that several displays show were invisible against the sky.
+- Depth-tested text displays now hide and blend like vanilla (since 1.9.4): large text panels could disappear behind each other, glass in front of a text panel could show only the background, and translucent blocks and items behind a text showed through it.
 - 26.2: the game crashed ("Depth texture: size does not match expected attachment size") as soon as an item icon had to be drawn in the interface, for example an item on the hotbar or an advancement toast. The displays are now drawn only into the world.
 - A display kept for reuse could vanish after being teleported a long way in one tick (since 1.9.9), and stayed invisible until the camera happened to show a spot away from it. The visibility box now moves with what is drawn.
 - Clocks and compasses in item displays are no longer kept, so their needles move every frame again.
@@ -27,6 +28,7 @@
 ### 수정
 - 1.21.9 - 1.21.11: 상자처럼 특수 모델을 쓰는 블록의 블록 디스플레이가 인스턴싱을 켜면 제대로 그려지지 않던 문제를 고쳤습니다.
 - 26.1 이상: 여러 디스플레이가 같은 글을 보여 주는 see-through 텍스트가 하늘을 배경으로 하면 보이지 않던 문제를 고쳤습니다.
+- 깊이 검사를 하는 텍스트 디스플레이가 바닐라처럼 가리고 섞이게 했습니다(1.9.4부터의 문제). 큰 텍스트 판끼리 겹치면 한쪽이 사라지거나, 텍스트 판 앞의 유리 자리에 뒤 배경만 보이거나, 텍스트 뒤의 반투명 블록·아이템이 비쳐 보였습니다.
 - 26.2: 핫바의 아이템이나 발전 과제 알림처럼 화면 UI에 아이템 아이콘을 그려야 할 때 게임이 튕기던 문제("Depth texture: size does not match expected attachment size")를 고쳤습니다. 이제 디스플레이는 월드에만 그립니다.
 - 재사용 중인 디스플레이가 한 틱에 멀리 순간이동한 뒤 사라질 수 있던 문제(1.9.9부터)를 고쳤습니다. 화면 안에 있어도 계속 안 보이다가, 카메라가 엉뚱한 곳을 비춰야 다시 나타났습니다. 이제 화면 안인지 판단하는 상자가 그려지는 위치를 따라갑니다.
 - 아이템 디스플레이의 시계와 나침반은 재사용하지 않습니다. 바늘이 다시 매 프레임 움직입니다.

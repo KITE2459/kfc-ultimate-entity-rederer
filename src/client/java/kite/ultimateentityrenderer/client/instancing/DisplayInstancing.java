@@ -116,6 +116,13 @@ public final class DisplayInstancing {
 		if (!shaderPackActive) MANAGER.drawAll(pass);
 	}
 
+	//? if >=26.2 {
+	/** Called by {@code PreparedFrameMixin} between vanilla's texts and its translucent blocks and items. */
+	public static void drawTexts(RenderPass pass) {
+		if (!shaderPackActive && !IrisCompat.isShaderPackInUse()) MANAGER.drawTexts(pass);
+	}
+	//?}
+
 	//? if >=26.3 {
 	/** Called by {@code PreparedFrameMixin} once vanilla's translucent features are in the pass. */
 	public static void drawTranslucent(RenderPass pass) {

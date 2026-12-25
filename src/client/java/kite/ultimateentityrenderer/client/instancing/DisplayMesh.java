@@ -151,10 +151,8 @@ public final class DisplayMesh {
 				break;
 			}
 
-			// Half-transparent pixels need vanilla's sorting. So does a depth-tested text background (even a fully
-			// clear one): it writes depth, and in the unsorted batch that hid whatever was drawn later behind it.
-			// Glyphs stay in the batch, as in 1.9.0: with them sorted (1.9.1) pieces of star glyphs were reported to
-			// vanish while the camera moved (not reproduced here). See-through text ignores depth.
+			// Half-transparent pixels need vanilla's sorting. Depth-tested text does not: vanilla draws it before the
+			// translucent blocks and items and lets it write depth, so it is not sorted among them.
 			// Before 26.3 a glint is a pass of its own, which only lands where its depth matches.
 			boolean glintPass = info.get().separateGlint();
 			boolean translucent = info.get().blends() && info.get().hasTexture() && !info.get().isTextLayer()
@@ -165,7 +163,10 @@ public final class DisplayMesh {
 					&& !(info.get().scroll() && info.get().emissive())
 					// A scrolling layer samples elsewhere than its captured UVs, so the breeze wind always goes sorted.
 					&& (faded || info.get().scroll() || AnimatedSpriteScan.translucent(info.get(), captured.floatData(index), vertexCount));
+			//? if >=26.2 {
+			// Sorted only under Improved Transparency; otherwise the manager draws it at vanilla's text stage.
 			translucent |= info.get().blends() && info.get().isTextLayer() && info.get().background() && info.get().depthTest();
+			//?}
 			// See-through text too, where vanilla draws it display by display (background, then glyphs); 1.21.9 to
 			// 1.21.11 draw every background after every glyph, which the unsorted batches already do.
 			//? if <1.21.9 || >=26.1 {
@@ -173,7 +174,12 @@ public final class DisplayMesh {
 			//?}
 			anySorted |= translucent;
 			RenderLayerInfo original = info.get();
-			if (translucent) {
+			boolean keepsDepth = false;
+			//? if >=26.2 {
+			// A depth-tested text background keeps vanilla's depth write: it is drawn at vanilla's text stage.
+			keepsDepth = original.isTextLayer() && original.depthTest();
+			//?}
+			if (translucent && !keepsDepth) {
 				info = Optional.of(original.withoutDepthWrite());
 				if (info.get() != original) {
 					compiled = DisplayPipelines.INSTANCE.get(info.get());
