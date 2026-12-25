@@ -1,15 +1,5 @@
 # Changelog
 
-## 1.9.11
-
-### Fixed
-- 26.2: the game crashed ("Depth texture: size does not match expected attachment size") as soon as an item icon had to be drawn in the interface, for example an item on the hotbar or an advancement toast. The displays are now drawn only into the world.
-
-## 1.9.11 (한국어)
-
-### 수정
-- 26.2: 핫바의 아이템이나 발전 과제 알림처럼 화면 UI에 아이템 아이콘을 그려야 할 때 게임이 튕기던 문제("Depth texture: size does not match expected attachment size")를 고쳤습니다. 이제 디스플레이는 월드에만 그립니다.
-
 ## 1.9.10
 
 ### Improved
@@ -19,6 +9,7 @@
 - On 26.1 and newer, texts that only one display shows are gathered into a few draws instead of being left to vanilla, and can be reused while they stand still. 3000 different texts (26.4.1): 157 fps before, 218 after, 172 in vanilla. See-through texts are still left to vanilla.
 
 ### Fixed
+- 26.2: the game crashed ("Depth texture: size does not match expected attachment size") as soon as an item icon had to be drawn in the interface, for example an item on the hotbar or an advancement toast. The displays are now drawn only into the world.
 - A display kept for reuse could vanish after being teleported a long way in one tick (since 1.9.9), and stayed invisible until the camera happened to show a spot away from it. The visibility box now moves with what is drawn.
 - Clocks and compasses in item displays are no longer kept, so their needles move every frame again.
 - Stutter with many kept displays (26.1 and newer): most of them could come due for a refresh in the same frame. Refreshes are now spread out. Largest refresh in one frame in a 11000 display test scene: 8624 displays before, 338 after.
@@ -32,6 +23,7 @@
 - 26.1 이상에서, 디스플레이 하나만 보여 주는 텍스트를 바닐라에 맡기지 않고 몇 번의 그리기로 모아서 그립니다. 멈춰 있으면 재사용도 됩니다. 서로 다른 텍스트 3000개(26.4.1): 157fps → 218fps (바닐라 172). 블록 너머로 보이는(see-through) 텍스트는 이전처럼 바닐라가 그립니다.
 
 ### 수정
+- 26.2: 핫바의 아이템이나 발전 과제 알림처럼 화면 UI에 아이템 아이콘을 그려야 할 때 게임이 튕기던 문제("Depth texture: size does not match expected attachment size")를 고쳤습니다. 이제 디스플레이는 월드에만 그립니다.
 - 재사용 중인 디스플레이가 한 틱에 멀리 순간이동한 뒤 사라질 수 있던 문제(1.9.9부터)를 고쳤습니다. 화면 안에 있어도 계속 안 보이다가, 카메라가 엉뚱한 곳을 비춰야 다시 나타났습니다. 이제 화면 안인지 판단하는 상자가 그려지는 위치를 따라갑니다.
 - 아이템 디스플레이의 시계와 나침반은 재사용하지 않습니다. 바늘이 다시 매 프레임 움직입니다.
 - 재사용 중인 디스플레이가 많을 때 끊기던 문제(26.1 이상): 대부분이 한 프레임에 한꺼번에 갱신될 수 있었습니다. 이제 갱신을 나눠서 합니다. 디스플레이 1만 1천 개 시험 장면에서 한 프레임 최대 갱신 수: 8624개 → 338개.

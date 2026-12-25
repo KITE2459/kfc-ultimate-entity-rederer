@@ -44,3 +44,4 @@ versions/all/
 
 # crash reports sent by testers (contain machine details)
 crash-report/
+__pycache__/
