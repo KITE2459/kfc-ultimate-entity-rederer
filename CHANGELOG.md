@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.9.10
+
+### Improved
+- Very large numbers of standing displays (26.2 and newer): block and item displays that have not changed for two seconds are uploaded once per chunk section and left out of the per-frame entity loop and the client tick; displays beyond their view range are left out too. Test scene of 100000 displays (26.4.1, RTX 4050 laptop, 1280x720): 31 fps before, about 700 after standing still, about 680 flying through it.
+- 26.1 and newer: a display that has not changed for two seconds is no longer ticked, and the position the server repeats for it every three seconds is ignored.
+- Static display reuse now works on 1.21 - 1.21.11 as well (it was 26.1 and newer only). Test scene of 4000 displays that stand still, instancing on, reuse off and on: 1.21.11 217 to 522 fps, 1.21.8 234 to 557, 1.21.4 202 to 316.
+- On 26.1 and newer, texts that only one display shows are gathered into a few draws instead of being left to vanilla, and can be reused while they stand still. 3000 different texts (26.4.1): 157 fps before, 218 after, 172 in vanilla. See-through texts are still left to vanilla.
+
+### Fixed
+- A display kept for reuse could vanish after being teleported a long way in one tick (since 1.9.9), and stayed invisible until the camera happened to show a spot away from it. The visibility box now moves with what is drawn.
+- Clocks and compasses in item displays are no longer kept, so their needles move every frame again.
+- Stutter with many kept displays (26.1 and newer): most of them could come due for a refresh in the same frame. Refreshes are now spread out. Largest refresh in one frame in a 11000 display test scene: 8624 displays before, 338 after.
+
+## 1.9.10 (한국어)
+
+### 개선
+- 정지한 디스플레이가 아주 많을 때(26.2 이상): 2초 동안 바뀌지 않은 블록·아이템 디스플레이는 청크 구역별로 한 번만 GPU에 올리고, 매 프레임의 엔티티 순회와 클라이언트 틱에서 뺍니다. 표시 거리 밖의 디스플레이도 뺍니다. 디스플레이 10만 개 시험 장면(26.4.1, RTX 4050 노트북, 1280x720): 이전 31fps → 정지 상태 약 700fps, 사이를 날아다닐 때 약 680fps.
+- 26.1 이상: 2초 동안 바뀌지 않은 디스플레이는 틱을 돌리지 않고, 서버가 3초마다 다시 보내는 같은 위치는 무시합니다.
+- 정지 디스플레이 재사용이 1.21 - 1.21.11에서도 동작합니다(이전에는 26.1 이상만). 정지한 디스플레이 4000개 시험 장면에서 인스턴싱을 켠 채 재사용을 껐을 때와 켰을 때: 1.21.11 217 → 522fps, 1.21.8 234 → 557, 1.21.4 202 → 316.
+- 26.1 이상에서, 디스플레이 하나만 보여 주는 텍스트를 바닐라에 맡기지 않고 몇 번의 그리기로 모아서 그립니다. 멈춰 있으면 재사용도 됩니다. 서로 다른 텍스트 3000개(26.4.1): 157fps → 218fps (바닐라 172). 블록 너머로 보이는(see-through) 텍스트는 이전처럼 바닐라가 그립니다.
+
+### 수정
+- 재사용 중인 디스플레이가 한 틱에 멀리 순간이동한 뒤 사라질 수 있던 문제(1.9.9부터)를 고쳤습니다. 화면 안에 있어도 계속 안 보이다가, 카메라가 엉뚱한 곳을 비춰야 다시 나타났습니다. 이제 화면 안인지 판단하는 상자가 그려지는 위치를 따라갑니다.
+- 아이템 디스플레이의 시계와 나침반은 재사용하지 않습니다. 바늘이 다시 매 프레임 움직입니다.
+- 재사용 중인 디스플레이가 많을 때 끊기던 문제(26.1 이상): 대부분이 한 프레임에 한꺼번에 갱신될 수 있었습니다. 이제 갱신을 나눠서 합니다. 디스플레이 1만 1천 개 시험 장면에서 한 프레임 최대 갱신 수: 8624개 → 338개.
+
 ## 1.9.9
 
 ### Improved

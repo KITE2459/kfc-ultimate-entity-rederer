@@ -335,6 +335,11 @@ public final class DisplayMesh {
 		return supported && !closed;
 	}
 
+	boolean allDepthTested() {
+		for (Layer layer : layers) if (!layer.info.depthTest()) return false;
+		return true;
+	}
+
 	public int layerCount() {
 		return layers.size();
 	}

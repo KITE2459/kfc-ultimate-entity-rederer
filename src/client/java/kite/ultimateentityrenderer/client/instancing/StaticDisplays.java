@@ -1,18 +1,26 @@
 package kite.ultimateentityrenderer.client.instancing;
 
-//? if >=26.1 {
+//? if >=1.21 {
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import kite.ultimateentityrenderer.client.DroConfig;
 import kite.ultimateentityrenderer.client.DroStats;
 import kite.ultimateentityrenderer.client.duck.DroStaticHolder;
+//? if >=1.21.2 {
 import kite.ultimateentityrenderer.client.duck.DroStaticState;
+//?}
 import kite.ultimateentityrenderer.client.mixin.DisplayViewRangeAccessor;
 import net.minecraft.client.renderer.culling.Frustum;
+//? if >=1.21.2 {
 import net.minecraft.client.renderer.entity.state.DisplayEntityRenderState;
+//?}
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
+//? if >=1.21.11 {
 import net.minecraft.world.entity.vehicle.minecart.AbstractMinecart;
+//?} else {
+/*import net.minecraft.world.entity.vehicle.AbstractMinecart;
+*///?}
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix3f;
@@ -45,6 +53,11 @@ public final class StaticDisplays {
 	public static final class Entry {
 		long generation;
 		long tick;
+		//? if >=26.2 {
+		/** Where {@link ParkedDisplays} holds the record, or null while the frame loop still does. */
+		ParkedDisplays.Bucket bucket;
+		int memberIndex, parkedIndex;
+		//?}
 		Entity entity;
 		/** Where the display is drawn: where it was extracted, moved along with the entity since. */
 		double x, y, z;
@@ -58,6 +71,12 @@ public final class StaticDisplays {
 		/** Per instance {@link #INTS}: light, overlay, tint, background tint. */
 		int[] ints = new int[0];
 		DisplayMesh[] meshes = new DisplayMesh[0];
+
+		//? if >=26.2 {
+		public boolean parked() {
+			return bucket != null;
+		}
+		//?}
 	}
 
 	/** Asks whether the section a display is in is compiled and visible; implemented by the level extractor. */
@@ -87,7 +106,26 @@ public final class StaticDisplays {
 	private static int pendingCount;
 	private static int refreshed;
 
+	//? if >=26.2 {
+	private static boolean outlines() {
+		net.minecraft.client.Minecraft client = net.minecraft.client.Minecraft.getInstance();
+		return client.player != null && client.player.isSpectator() && client.options.keySpectatorOutlines.isDown();
+	}
+	//?}
+
 	private static final Filter FILTER = new Filter();
+
+	static double cameraX() {
+		return camX;
+	}
+
+	static double cameraY() {
+		return camY;
+	}
+
+	static double cameraZ() {
+		return camZ;
+	}
 
 	/** Start of the entity loop in vanilla's extraction. */
 	public static void beginExtract(
@@ -96,6 +134,10 @@ public final class StaticDisplays {
 		pendingCount = 0;
 		refreshed = 0;
 		active = DroConfig.get().instancing.staticDisplays && DisplayInstancing.isActive();
+		//? if >=26.2 {
+		// The spectator's outline key lights up entities without their data saying so: nothing stays parked under it.
+		if (!active || outlines()) ParkedDisplays.clear();
+		//?}
 		if (!active) return;
 		camX = camera.x;
 		camY = camera.y;
@@ -111,6 +153,9 @@ public final class StaticDisplays {
 
 	public static Iterable<Entity> filter(Iterable<Entity> all) {
 		if (!active) return all;
+		//? if >=26.2 {
+		if (!outlines()) all = ParkedDisplays.awake(all, generation);
+		//?}
 		FILTER.base = all;
 		return FILTER;
 	}
@@ -125,7 +170,15 @@ public final class StaticDisplays {
 		int reused = pendingCount;
 		if (active && manager.isCollecting()) {
 			for (int i = 0; i < reused; i++) manager.emitStatic(pending[i], camX, camY, camZ);
-			DroStats.staticDisplays(reused, refreshed, takeRefusals());
+			int held = 0;
+			//? if >=26.2 {
+			if (!outlines()) {
+				ParkedDisplays.parkNoted();
+				ParkedDisplays.sleepAndWake(camX, camY, camZ);
+				held = ParkedDisplays.collect(manager, camX, camY, camZ, frustum, sections);
+			}
+			//?}
+			DroStats.staticDisplays(reused + held, refreshed, takeRefusals());
 		} else {
 			// Nothing will draw them this frame; the entities were not extracted either, so they are simply missing.
 			pendingCount = 0;
@@ -157,7 +210,8 @@ public final class StaticDisplays {
 
 		long age = now - entry.tick;
 		if (age == 0L) return REUSE;
-		if (age > MAX_AGE || budget-- > 0.0F) {
+		// Only what is due draws on the budget, or the head of the list takes it all and the rest expire together.
+		if (age > MAX_AGE || age >= (long) REFRESH_TICKS && budget-- > 0.0F) {
 			refreshed++;
 			return REDO;
 		}
@@ -203,9 +257,29 @@ public final class StaticDisplays {
 			if (next != null) return true;
 			while (source.hasNext()) {
 				Entity entity = source.next();
-				Entry entry = ((DroStaticHolder) entity).dro$staticEntry();
-				if (entry != null) {
+				DroStaticHolder holder = (DroStaticHolder) entity;
+				Entry entry = holder.dro$staticEntry();
+				if (entry == null) {
+					// Out of view range: vanilla would reject it too, after reading its tracked data.
+					if (holder.dro$idle() && entity instanceof Display) {
+						double dx = entity.getX() - camX, dy = entity.getY() - camY, dz = entity.getZ() - camZ;
+						double scale = Entity.getViewScale();
+						if (!(dx * dx + dy * dy + dz * dz < holder.dro$rangeSquared() * scale * scale)) {
+							//? if >=26.2 {
+							// A rider moves with its vehicle: it would be woken again at once.
+							if (entity.getVehicle() == null) ParkedDisplays.noteOutOfRange(entity);
+							//?}
+							continue;
+						}
+					}
+				} else {
 					int verdict = decide(entry);
+					//? if >=26.2 {
+					// Unchanged for a while, standing on its own: out of the loop from the next frame.
+					if (verdict != REDO && holder.dro$idle() && entry.entity.getVehicle() == null && ParkedDisplays.parkable(entry)) {
+						ParkedDisplays.note(entry);
+					}
+					//?}
 					if (verdict == SKIP) continue;
 					if (verdict == REUSE) {
 						if (pendingCount == pending.length) pending = java.util.Arrays.copyOf(pending, pendingCount * 2);
@@ -230,30 +304,17 @@ public final class StaticDisplays {
 
 	// ------------------------------------------------------------------ deciding what may be kept
 
-	/** Whether what is about to be drawn for this display is a pure function of things that announce their changes. */
-	public static boolean eligible(Display entity, DisplayEntityRenderState state) {
-		if (!active) return false;
-		int why = whyNot(entity, state);
-		if (why < 0) return true;
-		refusedNow[why]++;
-		return false;
+	/** A clock or compass turns its needle without its data changing; a kept record would move it twice a second. */
+	private static boolean changesByItself(Display entity) {
+		if (!(entity instanceof Display.ItemDisplay item)) return false;
+		net.minecraft.world.item.ItemStack stack = item.getSlot(0).get();
+		return stack.is(net.minecraft.world.item.Items.CLOCK) || stack.is(net.minecraft.world.item.Items.COMPASS)
+				|| stack.is(net.minecraft.world.item.Items.RECOVERY_COMPASS);
 	}
 
 	private static final String[] REASONS = {
-			"interpolating", "facing camera", "glow/name/leash/fire", "shadow", "in a minecart", "turning"};
+			"interpolating", "facing camera", "glow/name/leash/fire", "shadow", "in a minecart", "turning", "clock/compass"};
 	private static final int[] refusedNow = new int[REASONS.length];
-
-	private static int whyNot(Display entity, DisplayEntityRenderState state) {
-		Display.RenderState render = state.renderState;
-		if (render == null || state.interpolationProgress != 1.0F) return 0;
-		if (render.billboardConstraints() != Display.BillboardConstraints.FIXED) return 1;
-		if (state.outlineColor != 0 || state.nameTag != null || state.leashStates != null || state.displayFireAnimation) return 2;
-		if (!state.shadowPieces.isEmpty()) return 3;
-		// A minecart's new movement offsets its riders by something a moved record would not have.
-		if (state.passengerOffset != null || entity.getVehicle() instanceof AbstractMinecart) return 4;
-		if (entity.yRotO != entity.getYRot() || entity.xRotO != entity.getXRot()) return 5;
-		return -1;
-	}
 
 	/** Why this frame's extracted displays could not be kept, or "" when all could. Starts the count over. */
 	private static String takeRefusals() {
@@ -277,18 +338,6 @@ public final class StaticDisplays {
 
 	public static boolean recording() {
 		return recording;
-	}
-
-	/** Called as a display's submit starts. */
-	public static void begin(DisplayEntityRenderState state) {
-		DroStaticState carried = (DroStaticState) state;
-		recording = carried.dro$eligible() && carried.dro$entity() != null;
-		if (!recording) return;
-		instanced = false;
-		recordCount = 0;
-		recordX = state.x;
-		recordY = state.y;
-		recordZ = state.z;
 	}
 
 	/** The display's mesh went down the instanced path; if it did not, vanilla drew something and nothing may be kept. */
@@ -346,22 +395,127 @@ public final class StaticDisplays {
 		return recording && instanced && recordCount > 0;
 	}
 
+	//? if >=1.21.2 {
+	/** Whether what is about to be drawn for this display is a pure function of things that announce their changes. */
+	public static boolean eligible(Display entity, DisplayEntityRenderState state) {
+		if (!active) return false;
+		int why = whyNot(entity, state);
+		if (why < 0) return true;
+		refusedNow[why]++;
+		return false;
+	}
+
+	private static int whyNot(Display entity, DisplayEntityRenderState state) {
+		if (changesByItself(entity)) return 6;
+		Display.RenderState render = state.renderState;
+		if (render == null || state.interpolationProgress != 1.0F) return 0;
+		if (render.billboardConstraints() != Display.BillboardConstraints.FIXED) return 1;
+		//? if >=1.21.9 {
+		if (state.outlineColor != 0 || state.nameTag != null || state.leashStates != null || state.displayFireAnimation) return 2;
+		if (!state.shadowPieces.isEmpty()) return 3;
+		//?} else {
+		/*// Immediate mode: outline, shadow and hitboxes are the dispatcher's, drawn only for what it is handed.
+		net.minecraft.client.Minecraft client = net.minecraft.client.Minecraft.getInstance();
+		if (client.shouldEntityAppearGlowing(entity) || state.nameTag != null || state.displayFireAnimation
+				|| client.getEntityRenderDispatcher().shouldRenderHitBoxes()) {
+			return 2;
+		}
+		if (render.shadowRadius().get(1.0F) > 0.0F) return 3;
+		*///?}
+		//? if >=1.21.9 && <1.21.11 {
+		/*// F3+B boxes are submitted with the entity; a record from before they were turned on lasts a second.
+		if (state.hitboxesRenderState != null) return 2;
+		*///?}
+		// A minecart's new movement offsets its riders by something a moved record would not have.
+		if (state.passengerOffset != null || entity.getVehicle() instanceof AbstractMinecart) return 4;
+		if (entity.yRotO != entity.getYRot() || entity.xRotO != entity.getXRot()) return 5;
+		return -1;
+	}
+
+	/** Called as a display's submit starts. */
+	public static void begin(DisplayEntityRenderState state) {
+		DroStaticState carried = (DroStaticState) state;
+		recording = carried.dro$eligible() && carried.dro$entity() != null;
+		if (!recording) return;
+		instanced = false;
+		recordCount = 0;
+		recordX = state.x;
+		recordY = state.y;
+		recordZ = state.z;
+	}
+
 	/** Keeps what was recorded on the entity. {@code box} is what vanilla's frustum test would use, or null for none. */
 	public static void commit(DisplayEntityRenderState state, AABB box) {
+		store(((DroStaticState) state).dro$entity(), state.x, state.y, state.z, box);
+	}
+
+	public static void abort(DisplayEntityRenderState state) {
+		drop(((DroStaticState) state).dro$entity());
+	}
+	//?} else {
+	/*// No render states: eligibility is read off the entity, and recording starts where its renderer does.
+	public static void begin(Display entity, float partialTicks) {
+		recording = active && eligible(entity, partialTicks);
+		if (!recording) return;
+		instanced = false;
+		recordCount = 0;
+		recordX = net.minecraft.util.Mth.lerp((double) partialTicks, entity.xOld, entity.getX());
+		recordY = net.minecraft.util.Mth.lerp((double) partialTicks, entity.yOld, entity.getY());
+		recordZ = net.minecraft.util.Mth.lerp((double) partialTicks, entity.zOld, entity.getZ());
+	}
+
+	private static boolean eligible(Display entity, float partialTicks) {
+		int why = whyNot(entity, partialTicks);
+		if (why < 0) return true;
+		refusedNow[why]++;
+		return false;
+	}
+
+	private static int whyNot(Display entity, float partialTicks) {
+		if (changesByItself(entity)) return 6;
+		Display.RenderState render = entity.renderState();
+		if (render == null || entity.calculateInterpolationProgress(partialTicks) < 1.0F) return 0;
+		if (render.billboardConstraints() != Display.BillboardConstraints.FIXED) return 1;
+		net.minecraft.client.Minecraft client = net.minecraft.client.Minecraft.getInstance();
+		if (client.shouldEntityAppearGlowing(entity) || entity.hasCustomName() || entity.displayFireAnimation()
+				|| client.getEntityRenderDispatcher().shouldRenderHitBoxes()) {
+			return 2;
+		}
+		if (render.shadowRadius().get(1.0F) > 0.0F) return 3;
+		if (entity.getVehicle() instanceof AbstractMinecart) return 4;
+		if (entity.yRotO != entity.getYRot() || entity.xRotO != entity.getXRot()) return 5;
+		return -1;
+	}
+
+	public static void commit(Display entity, float partialTicks, AABB box) {
+		store(entity, recordX, recordY, recordZ, box);
+	}
+
+	public static void abort(Display entity) {
+		drop(entity);
+	}
+	*///?}
+
+	private static void store(Display entity, double x, double y, double z, AABB box) {
 		recording = false;
-		Display entity = ((DroStaticState) state).dro$entity();
 		DroStaticHolder holder = (DroStaticHolder) entity;
 		Entry entry = holder.dro$staticEntry();
 		if (entry == null) entry = new Entry();
 
+		//? if >=26.2 {
+		// Drawn the long way after all (its light was off, or a data change): the section's copy is old.
+		if (entry.bucket != null) ParkedDisplays.unpark(entry);
+		//?}
 		entry.generation = DisplayInstancing.manager().cache().generation();
 		entry.tick = entity.level().getGameTime();
 		entry.entity = entity;
-		entry.x = state.x;
-		entry.y = state.y;
-		entry.z = state.z;
+		entry.x = x;
+		entry.y = y;
+		entry.z = z;
 		entry.culled = box != null;
-		entry.box = box;
+		// The box is built around where the entity is this tick, the record around where it is drawn, between two
+		// ticks while it moves. follow() moves both by the same amount, so they have to start from the same point.
+		entry.box = box == null ? null : box.move(x - entity.getX(), y - entity.getY(), z - entity.getZ());
 		entry.viewRange = ((DisplayViewRangeAccessor) entity).dro$viewRange();
 		entry.bx = entity.blockPosition().getX();
 		entry.by = entity.blockPosition().getY();
@@ -381,9 +535,8 @@ public final class StaticDisplays {
 	}
 
 	/** The display drew something a record cannot stand for; whatever was kept from before is out of date. */
-	public static void abort(DisplayEntityRenderState state) {
+	private static void drop(Display entity) {
 		recording = false;
-		Display entity = ((DroStaticState) state).dro$entity();
 		if (entity != null) ((DroStaticHolder) entity).dro$staticEntry(null);
 	}
 }

@@ -1,6 +1,6 @@
 package kite.ultimateentityrenderer.client.mixin;
 
-//? if >=26.1 {
+//? if >=1.21 {
 
 import kite.ultimateentityrenderer.client.duck.DroStaticHolder;
 import net.minecraft.world.entity.Display;

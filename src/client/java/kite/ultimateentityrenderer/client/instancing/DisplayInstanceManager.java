@@ -65,6 +65,12 @@ public final class DisplayInstanceManager {
 	}
 
 	private final SortedDraws sortedDraws = new SortedDraws();
+	//? if >=26.1 {
+	private final TextBatches textBatches = new TextBatches();
+	/** The draw of each batch of this frame's unsorted lone texts, reused across frames. */
+	private final List<DrawItem> batchItems = new ArrayList<>();
+	private int batchCount;
+	//?}
 	/** Index of the sorted records in this frame's upload, or -1 when there is nothing to draw sorted. */
 	private int sortedSlice = -1;
 	//? if <26.2 && >=1.21.6 {
@@ -241,13 +247,14 @@ public final class DisplayInstanceManager {
 	}
 
 	/**
-	 * A text only one display shows is left to vanilla: it would be a draw call of its own (and a sorted one, for
-	 * the background), while vanilla batches every text into a few. 3000 different texts: 87 fps instanced,
-	 * 165 vanilla; 3000 displays of ten texts: 287 against 159.
+	 * A see-through text only one display shows is left to vanilla: it would be a draw call of its own, while vanilla
+	 * batches every text into a few.
 	 */
 	private boolean leftToVanilla(DisplayMeshKey key, DisplayMesh mesh) {
 		//? if >=26.1 {
-		if (!(key instanceof DisplayMeshKey.TextContent) || mesh.countUse(beginFrameCalls)) return false;
+		// A text only one display shows is batched with the others (TextBatches) unless it is see-through: the order
+		// of those is each display's own, so they are left to vanilla.
+		if (!(key instanceof DisplayMeshKey.TextContent) || mesh.countUse(beginFrameCalls) || mesh.allDepthTested()) return false;
 		// Listed as in use although nothing is drawn, or the cache would evict it and capture it again.
 		if (mesh.markActive()) active.add(mesh);
 		return true;
@@ -326,7 +333,7 @@ public final class DisplayInstanceManager {
 	}
 
 	private void emit(DisplayMesh mesh, PoseStack.Pose entry, int light, int overlay, int tintArgb, int backgroundTint) {
-		//? if >=26.1 {
+		//? if >=1.21 {
 		if (StaticDisplays.recording()) {
 			StaticDisplays.record(mesh, entry, light, overlay, tintArgb, backgroundTint);
 		}
@@ -334,7 +341,15 @@ public final class DisplayInstanceManager {
 		emitLayers(mesh, entry, null, 0, 0.0F, 0.0F, 0.0F, light, overlay, tintArgb, backgroundTint);
 	}
 
-	//? if >=26.1 {
+	//? if >=26.2 {
+	/** A mesh drawn from a parked section this frame: in use, so neither evicted nor left unticked. */
+	void keep(DisplayMesh mesh) {
+		mesh.markSpritesActive();
+		if (mesh.markActive()) active.add(mesh);
+	}
+	//?}
+
+	//? if >=1.21 {
 	/**
 	 * Writes again what {@link StaticDisplays} kept for a display. The records hold the pose with the entity's own
 	 * offset taken out; the offset from this frame's camera goes back in.
@@ -394,7 +409,7 @@ public final class DisplayInstanceManager {
 	}
 
 	/** {@link #writeInstance} for a pose kept as floats (see {@link StaticDisplays}); the translation gets the offset added. */
-	private static void writeRecorded(
+	static void writeRecorded(
 			ByteBuffer b, int at, float[] f, int o, float rx, float ry, float rz, int light, int overlay, int tintArgb) {
 		for (int i = 0; i < 12; i++) b.putFloat(at + i * 4, f[o + i]);
 		b.putFloat(at + 48, rx + f[o + 12]);
@@ -541,6 +556,10 @@ public final class DisplayInstanceManager {
 		int readyCount = 0;
 		int maxIndexCount = 0;
 		uploadData.clear();
+		//? if >=26.1 {
+		textBatches.beginFrame();
+		batchCount = 0;
+		//?}
 		RenderCompat.forgetGlint();
 		for (int i = 0; i < drawItemCount; i++) {
 			DrawItem item = drawItems.get(i);
@@ -551,11 +570,33 @@ public final class DisplayInstanceManager {
 				sortedDraws.add(item.info, item.mesh, item.pipeline, item.oit);
 				continue;
 			}
+			//? if >=26.1 {
+			if (TextBatches.fits(item.info, item.mesh)) {
+				batch(item);
+				continue;
+			}
+			//?}
 			ready[readyCount++] = item;
 			maxIndexCount = Math.max(maxIndexCount, item.mesh.indexCount());
 			uploadData.add(item.mesh.instanceBytes());
 		}
+		//? if >=26.1 {
+		for (int i = 0; i < batchCount; i++) {
+			DrawItem item = batchItems.get(i);
+			ready[readyCount++] = item;
+			maxIndexCount = Math.max(maxIndexCount, item.mesh.indexCount());
+			uploadData.add(item.mesh.instanceBytes());
+		}
+		//?}
 		boolean nothing = readyCount == 0 && sortedDraws.isEmpty();
+		//? if >=26.2 {
+		for (ParkedDisplays.Bucket bucket : ParkedDisplays.visible()) {
+			for (ParkedDisplays.Draw draw : bucket.draws) {
+				nothing = false;
+				maxIndexCount = Math.max(maxIndexCount, draw.display.instancedMesh(draw.layer).indexCount());
+			}
+		}
+		//?}
 		if (nothing) {
 			lastDrawExit = "nothing";
 			return;
@@ -579,9 +620,14 @@ public final class DisplayInstanceManager {
 		//? if >=26.2 {
 		if (!sortedDraws.isEmpty()) {
 			sortedSlice = uploadData.size();
-			uploadData.add(sortedDraws.sort());
+			uploadData.add(sortedDraws.sort(textBatches));
 		}
-		//?} else if >=1.21.6 {
+		//?} else if >=26.1 {
+		/*if (!sortedDraws.isEmpty()) {
+			sortedSlice = 0;
+			sortedBuffer = RenderCompat.uploadBlocks(sortedDraws.sort(textBatches));
+		}
+		*///?} else if >=1.21.6 {
 		/*if (!sortedDraws.isEmpty()) {
 			sortedSlice = 0;
 			sortedBuffer = RenderCompat.uploadBlocks(sortedDraws.sort());
@@ -592,6 +638,9 @@ public final class DisplayInstanceManager {
 			sortedBuffer = sortedDraws.sort();
 		}
 		*///?}
+		//? if >=26.1 {
+		textBatches.upload();
+		//?}
 		// One upload for every mesh; each gets a slice of this frame's transient memory.
 		preparedSet = RenderCompat.uploadInstances(uploadData);
 		preparedCount = readyCount;
@@ -600,8 +649,32 @@ public final class DisplayInstanceManager {
 		preparedOverlay = overlay;
 		preparedClamp = clamp;
 		preparedTransforms = RenderCompat.writeTransforms();
+		//? if >=26.2 {
+		parkedTransforms = ParkedDisplays.transforms(StaticDisplays.cameraX(), StaticDisplays.cameraY(), StaticDisplays.cameraZ());
+		//?}
 		prepared = true;
 	}
+
+	//? if >=26.1 {
+	/** Appends a lone text to the batch of its pipeline, texture and submit order, opening one when there is none with room. */
+	private void batch(DrawItem item) {
+		for (int i = batchCount - 1; i >= 0; i--) {
+			DrawItem into = batchItems.get(i);
+			if (into.pipeline == item.pipeline && into.mesh.layerOrder == item.mesh.layerOrder
+					&& (!item.info.hasTexture() || into.info.textureId().equals(item.info.textureId()))
+					&& TextBatches.room(into.mesh, item.mesh)) {
+				into.mesh.append(item.mesh);
+				return;
+			}
+		}
+		if (batchCount == batchItems.size()) batchItems.add(new DrawItem());
+		DrawItem into = batchItems.get(batchCount++);
+		into.info = item.info;
+		into.pipeline = item.pipeline;
+		into.mesh = textBatches.open(item.mesh.layerOrder);
+		into.mesh.append(item.mesh);
+	}
+	//?}
 
 	private void drawAllProfiled(RenderPass pass) {
 		if (!prepared) prepare();
@@ -692,9 +765,17 @@ public final class DisplayInstanceManager {
 
 			// Counted in instances, not draw calls: several displays sharing one mesh collapse
 			// into a single instanced draw, so counting calls would always look like a shortfall.
-			drawnLastFrame += item.mesh.instanceCount();
+			//? if >=26.1 {
+			drawnLastFrame += item.mesh.instanceCount() * item.mesh.members;
+			//?} else {
+			/*drawnLastFrame += item.mesh.instanceCount();
+			*///?}
 			drawCallsLastFrame++;
 		}
+
+		//? if >=26.2 {
+		drawParked(pass);
+		//?}
 
 		earlyDrawn = early;
 		if (early) {
@@ -725,6 +806,42 @@ public final class DisplayInstanceManager {
 		}
 		*///?}
 	}
+
+	//? if >=26.2 {
+	//? if >=26.3 {
+	private com.mojang.renderpearl.api.buffers.GpuBufferSlice[] parkedTransforms;
+	//?} else {
+	/*private com.mojang.blaze3d.buffers.GpuBufferSlice[] parkedTransforms;
+	*///?}
+
+	/** The parked sections: their records are already on the GPU, only the offset changes per section. */
+	private void drawParked(RenderPass pass) {
+		List<ParkedDisplays.Bucket> buckets = ParkedDisplays.visible();
+		for (int b = 0; b < buckets.size(); b++) {
+			pass.setUniform("DynamicTransforms", parkedTransforms[b]);
+			for (ParkedDisplays.Draw draw : buckets.get(b).draws) {
+				RenderCompat.PipelineHandle pipeline = draw.display.layerPipeline(draw.layer);
+				if (pipeline.isClosed()) {
+					stalePipelines = true;
+					continue;
+				}
+				RenderLayerInfo info = draw.display.layerInfo(draw.layer);
+				if (info.hasTexture()) {
+					var texture = info.resolveTexture();
+					if (texture == null) continue;
+					RenderCompat.bindTexture(pass, "Sampler0", RenderCompat.viewOf(texture), info.samplerFor(texture));
+				}
+				pipeline.bind(pass);
+				InstancedMesh geometry = draw.display.instancedMesh(draw.layer);
+				pass.setVertexBuffer(0, geometry.vertexSlice());
+				pass.setVertexBuffer(1, draw.buffer.slice());
+				pass.drawIndexed(geometry.indexCount(), draw.count, 0, 0, 0);
+				drawnLastFrame += draw.count;
+				drawCallsLastFrame++;
+			}
+		}
+	}
+	//?}
 
 	//? if >=26.3 {
 	public void drawSorted(RenderPass pass) {
@@ -797,6 +914,9 @@ public final class DisplayInstanceManager {
 		*///?}
 		cache.clear();
 		meshPool.clear();
+		//? if >=26.1 {
+		textBatches.close();
+		//?}
 		// A reload can land between collecting a frame and drawing it. What was collected points at the meshes
 		// just closed and at pipelines the reload recompiled, so that frame draws nothing (vanilla draws any
 		// display submitted after this) instead of using deleted GL objects.

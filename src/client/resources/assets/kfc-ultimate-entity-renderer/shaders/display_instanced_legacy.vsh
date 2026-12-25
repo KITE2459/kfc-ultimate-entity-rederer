@@ -14,11 +14,9 @@ layout(std140) uniform Projection {
 
 layout(std140) uniform DynamicTransforms {
     mat4 ModelViewMat;
-#ifdef GLINT_PASS
     vec4 ColorModulator;
     vec3 ModelOffset;
     mat4 TextureMat;
-#endif
 };
 
 // A glint pass is another program with the same transform, and draws only where its depth is equal.
@@ -117,7 +115,19 @@ void main() {
     ivec4 LightOverlay = ivec4((int(r6.y) << 16) >> 16, int(r6.y) >> 16, (int(r6.z) << 16) >> 16, int(r6.z) >> 16);
     vec4 Tint = vec4(float(r6.w & 255u), float((r6.w >> 8) & 255u), float((r6.w >> 16) & 255u), float(r6.w >> 24)) / 255.0;
 #endif
-    vec3 pos = (mat4(M0, M1, M2, M3) * vec4(Position, 1.0)).xyz;
+    // ModelOffset is zero except for parked displays (26.2), whose records are relative to a chunk section.
+    vec3 pos = (mat4(vec4(M0.xyz, 0.0), vec4(M1.xyz, 0.0), vec4(M2.xyz, 0.0), M3) * vec4(Position, 1.0)).xyz + ModelOffset;
+#ifndef GLINT_PASS
+    // Parked displays only: the view range squared, against the entity position kept in the matrix's fourth row.
+    float range = TextureMat[3][0];
+    if (range > 0.0) {
+        vec3 origin = vec3(M0.w, M1.w, M2.w) + ModelOffset;
+        if (dot(origin, origin) >= range) {
+            gl_Position = vec4(0.0); // every vertex of the instance: nothing is rasterised
+            return;
+        }
+    }
+#endif
     gl_Position = ProjMat * ModelViewMat * vec4(pos, 1.0);
 
     sphericalVertexDistance = uer_fog_spherical_distance(pos);

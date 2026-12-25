@@ -1,6 +1,6 @@
 package kite.ultimateentityrenderer.client.mixin;
 
-//? if >=26.1 {
+//? if >=1.21.2 {
 
 import kite.ultimateentityrenderer.client.duck.DroStaticState;
 import net.minecraft.client.renderer.entity.state.DisplayEntityRenderState;

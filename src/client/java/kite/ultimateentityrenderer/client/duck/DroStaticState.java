@@ -1,6 +1,6 @@
 package kite.ultimateentityrenderer.client.duck;
 
-//? if >=26.1 {
+//? if >=1.21.2 {
 
 import net.minecraft.world.entity.Display;
 

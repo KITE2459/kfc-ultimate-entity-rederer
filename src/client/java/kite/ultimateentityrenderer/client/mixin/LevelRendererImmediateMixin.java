@@ -63,6 +63,7 @@ public abstract class LevelRendererImmediateMixin {
 					+ "Lnet/minecraft/client/renderer/LightTexture;Lorg/joml/Matrix4f;Lorg/joml/Matrix4f;)V",
 			at = @At(value = "CONSTANT", args = "stringValue=blockentities"))
 	private void dro$drawInstances(CallbackInfo ci) {
+		kite.ultimateentityrenderer.client.instancing.StaticDisplays.flush(kite.ultimateentityrenderer.client.instancing.DisplayInstancing.manager());
 		RenderCompat.drawOnMainTarget();
 		DeferredNameTags.flush();
 	}

@@ -131,7 +131,11 @@ final class SortedDraws {
 	}
 
 	/** @return this frame's instance records in draw order, to be uploaded as one buffer */
-	ByteBuffer sort() {
+	//? if >=26.1 {
+	ByteBuffer sort(TextBatches batches) {
+	//?} else {
+	/*ByteBuffer sort() {
+	*///?}
 		count = 0;
 		for (int m = 0; m < meshes.size(); m++) {
 			ByteBuffer source = meshes.get(m).staging();
@@ -187,6 +191,23 @@ final class SortedDraws {
 		for (int d = 0; d < count; d++) {
 			int from = (int) keys[d] & 0x7FFFFFFF;
 			int m = meshOf[from];
+			int instance = instanceOf[from];
+			//? if >=26.1 {
+			// Lone texts next to each other in the order become one draw.
+			if (d + 1 < count && together(m, meshOf[(int) keys[d + 1] & 0x7FFFFFFF])) {
+				InstancedMesh batch = batches.open(0);
+				batch.append(meshes.get(m));
+				while (d + 1 < count) {
+					int next = meshOf[(int) keys[d + 1] & 0x7FFFFFFF];
+					if (!together(m, next) || !TextBatches.room(batch, meshes.get(next))) break;
+					batch.append(meshes.get(next));
+					d++;
+				}
+				add(infos.get(m), batch, pipelines.get(m), oitPipelines.get(m));
+				m = meshes.size() - 1;
+				instance = 0;
+			}
+			//?}
 			if (runs == 0 || runMesh[runs - 1] != m || runLength[runs - 1] == longest) {
 				at = (at + align - 1) / align * align;
 				runMesh[runs] = m;
@@ -194,12 +215,20 @@ final class SortedDraws {
 				runLength[runs] = 0;
 				runs++;
 			}
-			records.put(at, meshes.get(m).staging(), instanceOf[from] * STRIDE, STRIDE);
+			records.put(at, meshes.get(m).staging(), instance * STRIDE, STRIDE);
 			at += STRIDE;
 			runLength[runs - 1]++;
 		}
 		return records.limit(at);
 	}
+
+	//? if >=26.1 {
+	private boolean together(int a, int b) {
+		return TextBatches.fits(infos.get(a), meshes.get(a)) && TextBatches.fits(infos.get(b), meshes.get(b))
+				&& pipelines.get(a) == pipelines.get(b)
+				&& (!infos.get(a).hasTexture() || infos.get(a).textureId().equals(infos.get(b).textureId()));
+	}
+	//?}
 
 	/**
 	 * @param uploaded the buffer {@link #sort()} returned, on the GPU
@@ -250,7 +279,7 @@ final class SortedDraws {
 			RenderCompat.bindTexture(pass, "Sampler0", view, sampler);
 			RenderCompat.applyGlint(pass, info);
 			//? if >=26.2 {
-			pass.setVertexBuffer(0, mesh.vertexBuffer().slice());
+			pass.setVertexBuffer(0, mesh.vertexSlice());
 			pass.setVertexBuffer(1, uploaded.slice(runOffset[run], (long) runLength[run] * STRIDE));
 			pass.drawIndexed(mesh.indexCount(), runLength[run], 0, 0, 0);
 			//?} else if >=1.21.6 {

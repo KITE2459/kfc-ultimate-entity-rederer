@@ -585,12 +585,14 @@ public final class RenderCompat {
 	/** Binds mesh {@code i}'s vertices and records, and issues the draw (several on 26.1 when it has many instances). */
 	public static void drawMesh(RenderPass pass, InstanceSet set, int i, InstancedMesh mesh) {
 		//? if >=1.21.6 {
-		GpuBuffer vertexBuffer = mesh.vertexBuffer();
+		//? if <26.2 {
+		/*GpuBuffer vertexBuffer = mesh.vertexBuffer();
+		*///?}
 		int indexCount = mesh.indexCount();
 		int instanceCount = mesh.instanceCount();
 		//?}
 		//? if >=26.2 {
-		pass.setVertexBuffer(0, vertexBuffer.slice());
+		pass.setVertexBuffer(0, mesh.vertexSlice());
 		pass.setVertexBuffer(1, set.slices.get(i));
 		pass.drawIndexed(indexCount, instanceCount, 0, 0, 0);
 		//?} else if >=1.21.11 {

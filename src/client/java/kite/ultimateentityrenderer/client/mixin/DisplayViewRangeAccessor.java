@@ -1,6 +1,6 @@
 package kite.ultimateentityrenderer.client.mixin;
 
-//? if >=26.1 {
+//? if >=1.21 {
 
 import net.minecraft.world.entity.Display;
 import org.spongepowered.asm.mixin.Mixin;

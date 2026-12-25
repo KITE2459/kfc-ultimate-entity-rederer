@@ -67,7 +67,7 @@ public final class DisplayInstancing {
 		*///?}
 		if (!shaderPackActive) {
 			MANAGER.beginFrame();
-			//? if >=26.1 {
+			//? if >=1.21 {
 			StaticDisplays.flush(MANAGER);
 			//?}
 		}

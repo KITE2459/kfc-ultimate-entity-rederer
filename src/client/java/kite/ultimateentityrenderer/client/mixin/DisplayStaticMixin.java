@@ -1,6 +1,6 @@
 package kite.ultimateentityrenderer.client.mixin;
 
-//? if >=26.1 {
+//? if >=1.21.9 {
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import kite.ultimateentityrenderer.client.duck.DroStaticState;
@@ -8,11 +8,16 @@ import kite.ultimateentityrenderer.client.instancing.StaticDisplays;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.DisplayRenderer;
 import net.minecraft.client.renderer.entity.state.DisplayEntityRenderState;
+//? if >=26.1 {
 import net.minecraft.client.renderer.state.level.CameraRenderState;
+//?} else {
+/*import net.minecraft.client.renderer.state.CameraRenderState;
+*///?}
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.phys.AABB;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -20,6 +25,16 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /** The two ends of what {@link StaticDisplays} needs from a display renderer: who is being drawn, and what it drew. */
 @Mixin(DisplayRenderer.class)
 public abstract class DisplayStaticMixin {
+	//? if >=26.1 {
+	@Unique
+	private static final String SUBMIT = "submit(Lnet/minecraft/client/renderer/entity/state/DisplayEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;"
+			+ "Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V";
+	//?} else {
+	/*@Unique
+	private static final String SUBMIT = "submit(Lnet/minecraft/client/renderer/entity/state/DisplayEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;"
+			+ "Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/CameraRenderState;)V";
+	*///?}
+
 	@Shadow
 	protected abstract boolean affectedByCulling(Display entity);
 
@@ -39,8 +54,7 @@ public abstract class DisplayStaticMixin {
 	}
 
 	@Inject(
-			method = "submit(Lnet/minecraft/client/renderer/entity/state/DisplayEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;"
-					+ "Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V",
+			method = SUBMIT,
 			at = @At("HEAD"))
 	private void dro$recordBegin(
 			DisplayEntityRenderState state, PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera, CallbackInfo ci) {
@@ -48,8 +62,7 @@ public abstract class DisplayStaticMixin {
 	}
 
 	@Inject(
-			method = "submit(Lnet/minecraft/client/renderer/entity/state/DisplayEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;"
-					+ "Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V",
+			method = SUBMIT,
 			at = @At("RETURN"))
 	private void dro$recordEnd(
 			DisplayEntityRenderState state, PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera, CallbackInfo ci) {

@@ -5,8 +5,12 @@ package kite.ultimateentityrenderer.client.instancing;
 import com.mojang.blaze3d.systems.RenderSystem;
 //? if >=26.3 {
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
+import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 //?} else {
 /*import com.mojang.blaze3d.buffers.GpuBuffer;
+//? if >=26.2 {
+import com.mojang.blaze3d.buffers.GpuBufferSlice;
+//?}
 *///?}
 import org.lwjgl.system.MemoryUtil;
 
@@ -23,8 +27,20 @@ public final class InstancedMesh {
 	int layerOrder;
 	// Centre of the vertex bounds (mesh space): where a sorted draw measures this mesh's distance from.
 	float centreX, centreY, centreZ;
-	private final GpuBuffer vertexBuffer;
-	private final int indexCount;
+	/** Quads in one batch of lone texts; the shared index buffer is kept at least this big. See TextBatches. */
+	static final int BATCH_QUADS = 8192;
+
+	private GpuBuffer vertexBuffer;
+	private int indexCount;
+	/** The uploaded bytes (the pool's key holds them anyway), for TextBatches to move and gather. */
+	ByteBuffer vertices;
+	/** How many displays' instances this mesh stands for: 1, or a batch's members. */
+	int members = 1;
+	// A batch: this frame's vertices off-heap, and from 26.2 where they were uploaded.
+	private ByteBuffer batch;
+	//? if >=26.2 {
+	private GpuBufferSlice slice;
+	//?}
 
 	private ByteBuffer staging;
 
@@ -44,9 +60,90 @@ public final class InstancedMesh {
 		GpuBuffer buffer = RenderSystem.getDevice().createBuffer(
 				() -> "Display instanced mesh", GpuBuffer.USAGE_VERTEX, vertexData);
 		// The shared quad index buffer must already be big enough when the draw runs inside a pass.
-		RenderCompat.ensureQuadIndices(quadCount * 6);
+		RenderCompat.ensureQuadIndices(Math.max(quadCount, BATCH_QUADS) * 6);
 		return new InstancedMesh(buffer, quadCount * 6);
 	}
+
+	//? if >=26.1 {
+	/** An empty batch; {@link #append} fills it. */
+	static InstancedMesh batch() {
+		return new InstancedMesh(null, 0);
+	}
+
+	void reset(int order) {
+		layerOrder = order;
+		indexCount = 0;
+		instanceCount = 0;
+		members = 0;
+		// One identity instance: the vertices are already where they belong, with their light and tint.
+		int at = nextInstance();
+		for (int i = 0; i < DisplayVertexFormat.INSTANCE_STRIDE; i += 4) staging.putInt(at + i, 0);
+		for (int i = 0; i < 4; i++) staging.putFloat(at + i * 20, 1.0F);
+		for (int i = 0; i < 3; i++) staging.putFloat(at + 64 + i * 16, 1.0F);
+		// Overlay (0, 0) is the red of a hurt entity; "none" is row 10.
+		staging.putInt(at + 104, net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY);
+		staging.putInt(at + 108, -1);
+	}
+
+	/** Adds {@code member}'s vertices as its only instance would draw them. */
+	void append(InstancedMesh member) {
+		ByteBuffer record = member.staging;
+		ByteBuffer from = member.vertices;
+		int stride = DisplayVertexFormat.VERTEX_STRIDE;
+		int length = from.limit();
+		int at = indexCount / 6 * 4 * stride;
+		batch = TextBatches.grow(batch, at + length);
+		batch.clear();
+
+		float m00 = record.getFloat(0), m01 = record.getFloat(4), m02 = record.getFloat(8);
+		float m10 = record.getFloat(16), m11 = record.getFloat(20), m12 = record.getFloat(24);
+		float m20 = record.getFloat(32), m21 = record.getFloat(36), m22 = record.getFloat(40);
+		float m30 = record.getFloat(48), m31 = record.getFloat(52), m32 = record.getFloat(56);
+		int lightU = record.getShort(100), lightV = record.getShort(102);
+		// Bytes in the order they are read: RGBA.
+		int r = record.get(108) & 255, g = record.get(109) & 255, b = record.get(110) & 255, a = record.get(111) & 255;
+		boolean tinted = (r & g & b & a) != 255;
+		// Everything as captured in one copy, then only what the instance changes.
+		batch.put(at, from, 0, length);
+		for (int v = 0; v < length; v += stride) {
+			float x = from.getFloat(v), y = from.getFloat(v + 4), z = from.getFloat(v + 8);
+			int to = at + v;
+			batch.putFloat(to, m00 * x + m10 * y + m20 * z + m30);
+			batch.putFloat(to + 4, m01 * x + m11 * y + m21 * z + m31);
+			batch.putFloat(to + 8, m02 * x + m12 * y + m22 * z + m32);
+			if (tinted) {
+				batch.put(to + 12, (byte) (((from.get(v + 12) & 255) * r + 127) / 255));
+				batch.put(to + 13, (byte) (((from.get(v + 13) & 255) * g + 127) / 255));
+				batch.put(to + 14, (byte) (((from.get(v + 14) & 255) * b + 127) / 255));
+				batch.put(to + 15, (byte) (((from.get(v + 15) & 255) * a + 127) / 255));
+			}
+			batch.putShort(to + 24, (short) Math.max(lightU, from.getShort(v + 24)));
+			batch.putShort(to + 26, (short) Math.max(lightV, from.getShort(v + 26)));
+		}
+		indexCount += length / stride / 4 * 6;
+		members++;
+	}
+
+	ByteBuffer batchBytes() {
+		return batch.position(0).limit(indexCount / 6 * 4 * DisplayVertexFormat.VERTEX_STRIDE);
+	}
+
+	//? if >=26.2 {
+	void vertexSlice(GpuBufferSlice uploaded) {
+		slice = uploaded;
+	}
+
+	GpuBufferSlice vertexSlice() {
+		return slice != null ? slice : vertexBuffer.slice();
+	}
+	//?} else {
+	/*// Outside any pass: the hooks of 26.1 call prepare() before opening theirs.
+	void vertexData() {
+		if (vertexBuffer != null) vertexBuffer.close();
+		vertexBuffer = RenderSystem.getDevice().createBuffer(() -> "Display text batch", GpuBuffer.USAGE_VERTEX, batchBytes());
+	}
+	*///?}
+	//?}
 
 	/** @return true the first time this frame, so a shared mesh joins the draw list exactly once. */
 	public boolean markActive() {
@@ -105,7 +202,8 @@ public final class InstancedMesh {
 	public void close() {
 		if (closed) return;
 		closed = true;
-		vertexBuffer.close();
+		if (vertexBuffer != null) vertexBuffer.close();
+		if (batch != null) MemoryUtil.memFree(batch);
 		MemoryUtil.memFree(staging);
 	}
 }
