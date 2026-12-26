@@ -562,7 +562,13 @@ public final class DisplayInstanceManager {
 			DrawItem item = drawItems.get(i);
 			if (item.mesh.instanceCount() == 0) continue;
 			RenderCompat.prepareGlint(item.info);
-			if (item.sorted) {
+			boolean sorted = item.sorted;
+			//? if >=26.3 {
+			// Under Improved Transparency vanilla still draws opaque glyphs with the solid features. The stages have no
+			// polygon offset: glyphs drawn there flickered into the wall a text is flat on. (Faded ones are vanilla's.)
+			sorted &= textStage || !item.info.isTextLayer() || item.info.background() || item.info.seeThrough();
+			//?}
+			if (sorted) {
 				maxIndexCount = Math.max(maxIndexCount, item.mesh.indexCount());
 				sortedDraws.add(item.info, item.mesh, item.pipeline, item.oit);
 				continue;

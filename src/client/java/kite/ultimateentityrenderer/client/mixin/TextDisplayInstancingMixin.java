@@ -148,12 +148,13 @@ public abstract class TextDisplayInstancingMixin {
 		// 26.3 vanilla sorts the background and glyph quads of a text together by distance, so faded glyphs farther from
 		// the camera than the middle of their background are drawn without it. That takes a sort per quad per frame
 		// to reproduce; vanilla draws these itself. 26.2 under Improved Transparency loses the background there too.
-		// A blank panel has no glyphs.
+		// A blank panel has no glyphs. Under Improved Transparency faded glyphs are vanilla's with or without one.
 		boolean vanillaFaded = true;
 		//? if <26.3 {
 		/*vanillaFaded = Minecraft.getInstance().options.improvedTransparency().get();
 		*///?}
-		if (vanillaFaded && glyphAlpha < 255 && visibleBackground && !data.text().getString().isBlank()) {
+		if (vanillaFaded && glyphAlpha < 255
+				&& (visibleBackground || Minecraft.getInstance().options.improvedTransparency().get()) && !data.text().getString().isBlank()) {
 			DisplayInstancing.manager().cache().countSkip("text: faded over a background");
 			return;
 		}
