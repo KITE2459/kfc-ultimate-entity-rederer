@@ -64,17 +64,24 @@ final class TextBatches {
 		// Bytes in the order they are read: RGBA.
 		int r = record.get(base + 108) & 255, g = record.get(base + 109) & 255, b = record.get(base + 110) & 255, a = record.get(base + 111) & 255;
 		boolean tinted = (r & g & b & a) != 255;
-		// A background merged into the glyphs' draw gets their polygon offset too: push it back along the view ray (same
-		// place on screen), or the two fight over depth.
-		float push = plain ? 1.0F + 1.0F / 2048.0F : 1.0F;
+		// A background merged into the glyphs' draw gets their polygon offset too, so the glyphs need that much more
+		// to stay in front of it: pull them toward the camera along the view ray (same place on screen) by about
+		// vanilla's own offset. The background is never pushed back: a text flat on a wall would sink into it.
+		// That offset is a few depth steps: relative to the distance with the reversed float depth of 26.2+, growing with its
+		// square on the 24-bit depth before.
+		//? if >=26.2 {
+		float pull = plain ? 1.0F : 1.0F - 2.4e-6F;
+		//?} else {
+		/*float pull = plain ? 1.0F : 1.0F - 1.2e-5F * (float) Math.sqrt(m30 * m30 + m31 * m31 + m32 * m32);
+		*///?}
 		// Everything as captured in one copy, then only what the instance changes.
 		out.put(at, from, 0, length);
 		for (int v = 0; v < length; v += stride) {
 			float x = from.getFloat(v), y = from.getFloat(v + 4), z = from.getFloat(v + 8);
 			int to = at + v;
-			out.putFloat(to, (m00 * x + m10 * y + m20 * z + m30) * push);
-			out.putFloat(to + 4, (m01 * x + m11 * y + m21 * z + m31) * push);
-			out.putFloat(to + 8, (m02 * x + m12 * y + m22 * z + m32) * push);
+			out.putFloat(to, (m00 * x + m10 * y + m20 * z + m30) * pull);
+			out.putFloat(to + 4, (m01 * x + m11 * y + m21 * z + m31) * pull);
+			out.putFloat(to + 8, (m02 * x + m12 * y + m22 * z + m32) * pull);
 			if (tinted) {
 				out.put(to + 12, (byte) (((from.get(v + 12) & 255) * r + 127) / 255));
 				out.put(to + 13, (byte) (((from.get(v + 13) & 255) * g + 127) / 255));

@@ -228,6 +228,12 @@ public final class DisplayMesh {
 					vertexCount >> 2,
 					compiled);
 			layer.sorted = translucent;
+			// Vanilla's see-through text shader reads no lightmap; ours does, so these vertices are lit fully.
+			if (original.seeThrough()) {
+				for (int at = 24; at < (vertexCount >> 2) * 4 * DisplayVertexFormat.VERTEX_STRIDE; at += DisplayVertexFormat.VERTEX_STRIDE) {
+					layer.staging.putInt(at, 0x00F000F0);
+				}
+			}
 			if (translucent && !info.get().isTextLayer()) innerFirst(layer.staging, vertexCount >> 2);
 			layer.oit = oit;
 			layers.add(layer);
