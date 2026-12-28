@@ -16,6 +16,7 @@
 - A display kept for reuse could vanish after being teleported a long way in one tick (since 1.9.9), and stayed invisible until the camera happened to show a spot away from it. The visibility box now moves with what is drawn.
 - Clocks and compasses in item displays are no longer kept, so their needles move every frame again.
 - Stutter with many kept displays (26.1 and newer): most of them could come due for a refresh in the same frame. Refreshes are now spread out. Largest refresh in one frame in a 11000 display test scene: 8624 displays before, 338 after.
+- Formation K addon (26.3): wheel steering, wheel rolling and suspension tilt moved in jerks, because the addon poses those displays while drawing them without changing any entity data. Displays it animates are no longer kept for reuse.
 
 ## 1.9.10 (한국어)
 
@@ -33,6 +34,7 @@
 - 재사용 중인 디스플레이가 한 틱에 멀리 순간이동한 뒤 사라질 수 있던 문제(1.9.9부터)를 고쳤습니다. 화면 안에 있어도 계속 안 보이다가, 카메라가 엉뚱한 곳을 비춰야 다시 나타났습니다. 이제 화면 안인지 판단하는 상자가 그려지는 위치를 따라갑니다.
 - 아이템 디스플레이의 시계와 나침반은 재사용하지 않습니다. 바늘이 다시 매 프레임 움직입니다.
 - 재사용 중인 디스플레이가 많을 때 끊기던 문제(26.1 이상): 대부분이 한 프레임에 한꺼번에 갱신될 수 있었습니다. 이제 갱신을 나눠서 합니다. 디스플레이 1만 1천 개 시험 장면에서 한 프레임 최대 갱신 수: 8624개 → 338개.
+- Formation K 애드온(26.3): 바퀴 조향·회전과 서스펜션 기울기가 뚝뚝 끊기던 문제를 고쳤습니다. 애드온은 엔티티 데이터를 바꾸지 않고 그리는 순간에 자세를 바꾸는데, 그렇게 움직이는 디스플레이는 이제 재사용하지 않습니다.
 
 ## 1.9.9
 

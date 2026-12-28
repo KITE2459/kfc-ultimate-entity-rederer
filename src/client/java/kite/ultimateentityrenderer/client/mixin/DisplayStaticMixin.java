@@ -67,7 +67,11 @@ public abstract class DisplayStaticMixin {
 	private void dro$recordEnd(
 			DisplayEntityRenderState state, PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera, CallbackInfo ci) {
 		if (((DroStaticState) state).dro$entity() == null) return;
-		if (!StaticDisplays.recordingValid()) {
+		boolean animated = false;
+		//? if >=26.3 {
+		animated = kite.ultimateentityrenderer.client.compat.FormationKCompat.animates(state);
+		//?}
+		if (animated || !StaticDisplays.recordingValid()) {
 			StaticDisplays.abort(state);
 			return;
 		}
